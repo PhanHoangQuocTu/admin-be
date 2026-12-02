@@ -135,14 +135,19 @@ export class UsersService {
   }
 
   async list(actor: Principal, query: UsersQueryDto) {
-    const roles = visibleRoles(actor.role);
+    const roles = visibleRoles(actor.role).filter(
+      (role) =>
+        !query.accountType ||
+        (query.accountType === 'user') === (role === Role.LEARNER),
+    );
     const sorting = { sortBy: query.sortBy, sortOrder: query.sortOrder };
     const filters = {
+      accountType: query.accountType,
       search: query.search,
       status: query.status,
       role: query.role,
     };
-    if (query.role && !roles.includes(query.role))
+    if (!roles.length || (query.role && !roles.includes(query.role)))
       return pageResult([], 0, query, sorting, filters);
     const builder = this.select().where('user.role IN (:...roles)', {
       roles: query.role ? [query.role] : roles,
@@ -256,13 +261,15 @@ export class UsersService {
       const patch: Partial<
         Pick<User, 'fullName' | 'email' | 'normalizedEmail'>
       > = {};
-      if (input.fullName !== undefined) patch.fullName = input.fullName;
+      if (input.fullName !== undefined && input.fullName !== target.fullName)
+        patch.fullName = input.fullName;
       if (input.email !== undefined) {
         const email = normalizeEmail(input.email);
-        if (email !== target.normalizedEmail)
+        if (email !== target.normalizedEmail) {
           await this.assertEmailAvailable(manager, email, id);
-        patch.email = email;
-        patch.normalizedEmail = email;
+          patch.email = email;
+          patch.normalizedEmail = email;
+        }
       }
       if (Object.keys(patch).length > 0) {
         await manager.update(User, { id }, { ...patch, updatedBy: actor.id });

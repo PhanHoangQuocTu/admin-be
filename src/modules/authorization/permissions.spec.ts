@@ -9,10 +9,10 @@ import {
 /** Permission matrix from spec §8.3 (Yes/No per role). */
 const MATRIX: Array<[string, string[], boolean, boolean, boolean]> = [
   ['Dashboard Read', [Permission.DASHBOARD_READ], true, true, false],
-  ['Learner Read', [Permission.USERS_READ], true, true, false],
-  ['Learner Create', [Permission.USERS_CREATE], true, true, false],
-  ['Learner Update', [Permission.USERS_UPDATE], true, true, false],
-  ['Learner Archive', [Permission.USERS_ARCHIVE], true, true, false],
+  ['User Read', [Permission.USERS_READ], true, true, false],
+  ['User Create', [Permission.USERS_CREATE], true, true, false],
+  ['User Update', [Permission.USERS_UPDATE], true, true, false],
+  ['User Archive', [Permission.USERS_ARCHIVE], true, true, false],
   ['Admin Read', [Permission.ADMINS_READ], true, false, false],
   ['Admin Create', [Permission.ADMINS_CREATE], true, false, false],
   [
@@ -22,19 +22,7 @@ const MATRIX: Array<[string, string[], boolean, boolean, boolean]> = [
     false,
     false,
   ],
-  ['Vocabulary Read', [Permission.VOCABULARY_READ], true, true, false],
-  ['Vocabulary Create', [Permission.VOCABULARY_CREATE], true, true, false],
-  ['Vocabulary Update', [Permission.VOCABULARY_UPDATE], true, true, false],
-  ['Vocabulary Archive', [Permission.VOCABULARY_ARCHIVE], true, true, false],
-  [
-    'Category Management',
-    [Permission.CATEGORIES_MANAGE, Permission.CATEGORIES_READ],
-    true,
-    true,
-    false,
-  ],
-  ['Vocabulary Import', [Permission.IMPORTS_CREATE], true, true, false],
-  ['Import History', [Permission.IMPORTS_READ], true, true, false],
+  ['Read roles and permissions', [Permission.ROLES_READ], true, true, false],
 ];
 
 describe('RBAC permission matrix (spec §8.3)', () => {

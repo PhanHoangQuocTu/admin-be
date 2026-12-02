@@ -24,7 +24,7 @@ let cookie = '';
 async function call(
   method,
   path,
-  { body, status = 200, auth = true, headers = {}, raw = false, form } = {},
+  { body, status = 200, auth = true, headers = {} } = {},
 ) {
   const response = await fetch(
     `${base}/${path === 'health' ? '' : `${prefix}/`}${path}`,
@@ -32,12 +32,11 @@ async function call(
       method,
       signal: AbortSignal.timeout(20000),
       headers: {
-        ...(form || raw ? {} : { 'content-type': 'application/json' }),
+        'content-type': 'application/json',
         ...(auth && token ? { authorization: `Bearer ${token}` } : {}),
-        ...(headers.cookie === undefined && cookie ? {} : {}),
         ...headers,
       },
-      body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
+      body: body === undefined ? undefined : JSON.stringify(body),
     },
   );
   assert.equal(
@@ -47,8 +46,6 @@ async function call(
   );
   const setCookie = response.headers.get('set-cookie');
   if (setCookie?.startsWith('refresh_token=')) cookie = setCookie.split(';')[0];
-  if (raw)
-    return { response, buffer: Buffer.from(await response.arrayBuffer()) };
   const json = await response.json();
   assert.equal(json.success, status < 400, `${path}: envelope.success`);
   assert.equal(json.statusCode, status);
@@ -90,8 +87,7 @@ try {
     for (const path of [
       'admin/users',
       'admin/dashboard/overview',
-      'admin/vocabulary',
-      'admin/vocabulary-imports',
+      'admin/roles',
     ])
       assert.equal(
         (await call('GET', path, { status: 401, auth: false })).code,
@@ -128,6 +124,7 @@ try {
       async () => {
         await call('POST', 'admin/auth/change-password', {
           body: {
+            fullName: 'Smoke Administrator',
             currentPassword: password,
             newPassword,
             confirmPassword: newPassword,
@@ -153,28 +150,28 @@ try {
   });
   await run('dashboard overview', async () => {
     const overview = await call('GET', 'admin/dashboard/overview');
-    assert.equal(typeof overview.data.totalVocabularyEntries, 'number');
+    assert.equal(typeof overview.data.totalUsers, 'number');
   });
 
-  let learnerId = '';
-  await run('create, update, deactivate and reactivate a learner', async () => {
+  let userId = '';
+  await run('create, update, deactivate and reactivate a user', async () => {
     const created = await call('POST', 'admin/users', {
       status: 201,
-      body: { fullName: 'Smoke Learner', email: `smoke-${tag}@example.test` },
+      body: { fullName: 'Smoke User', email: `smoke-${tag}@example.test` },
     });
-    learnerId = created.data.id;
+    userId = created.data.id;
     assert.equal(created.data.role, 'LEARNER');
     assert.equal(
       (
-        await call('PATCH', `admin/users/${learnerId}`, {
-          body: { fullName: 'Smoke Learner Updated' },
+        await call('PATCH', `admin/users/${userId}`, {
+          body: { fullName: 'Smoke User Updated' },
         })
       ).data.fullName,
-      'Smoke Learner Updated',
+      'Smoke User Updated',
     );
     assert.equal(
       (
-        await call('PATCH', `admin/users/${learnerId}/status`, {
+        await call('PATCH', `admin/users/${userId}/status`, {
           body: { status: 'INACTIVE', reason: 'smoke' },
         })
       ).data.status,
@@ -182,7 +179,7 @@ try {
     );
     assert.equal(
       (
-        await call('PATCH', `admin/users/${learnerId}/status`, {
+        await call('PATCH', `admin/users/${userId}/status`, {
           body: { status: 'ACTIVE' },
         })
       ).data.status,
@@ -193,231 +190,22 @@ try {
     assert.equal(list.meta.pagination.totalItems, 1);
   });
 
-  let categoryId = '';
-  await run('create a category', async () => {
-    const category = await call('POST', 'admin/vocabulary/categories', {
-      status: 201,
-      body: { name: `Smoke Topic ${tag}` },
-    });
-    categoryId = category.data.id;
-    assert.match(category.data.slug, /^smoke-topic-/);
-  });
-
-  let entry;
-  const word = `smoke-${tag}`;
-  await run(
-    'create an entry with two senses and multiple examples; fetch details',
-    async () => {
-      const created = await call('POST', 'admin/vocabulary', {
-        status: 201,
-        body: {
-          word,
-          senses: [
-            {
-              partOfSpeech: 'NOUN',
-              ipaUS: '/ʃəˈbʊk/',
-              meaningVi: 'quyển sách thử',
-              cefrLevel: 'A1',
-              categoryIds: [categoryId],
-              examples: [
-                {
-                  exampleEn: 'A smoke book.',
-                  exampleVi: 'Một quyển sách thử.',
-                },
-                {
-                  exampleEn: 'Another smoke book.',
-                  exampleVi: 'Một quyển sách thử khác.',
-                },
-              ],
-            },
-            {
-              partOfSpeech: 'VERB',
-              ipaUS: '/ʃəˈbʊk/',
-              meaningVi: 'đặt thử',
-              cefrLevel: 'A2',
-              examples: [
-                { exampleEn: 'Smoke book it.', exampleVi: 'Đặt thử đi.' },
-              ],
-            },
-          ],
-        },
-      });
-      assert.equal(created.data.senses.length, 2);
-      entry = (await call('GET', `admin/vocabulary/${created.data.id}`)).data;
-      assert.equal(entry.senses[0].examples.length, 2);
-    },
-  );
-  await run('update the entry and verify stable child ids', async () => {
-    const body = {
-      version: entry.version,
-      word: entry.word,
-      senses: entry.senses.map((sense) => ({
-        id: sense.id,
-        partOfSpeech: sense.partOfSpeech,
-        ipaUS: sense.ipaUS,
-        ipaUK: sense.ipaUK,
-        meaningVi: sense.meaningVi,
-        cefrLevel: sense.cefrLevel,
-        usageNote: 'Ghi chú smoke',
-        categoryIds: sense.categories.map((category) => category.id),
-        examples: sense.examples.map((example) => ({
-          id: example.id,
-          exampleEn: example.exampleEn,
-          exampleVi: example.exampleVi,
-        })),
-      })),
-    };
-    const updated = await call('PUT', `admin/vocabulary/${entry.id}`, { body });
-    assert.equal(updated.data.version, entry.version + 1);
-    assert.deepEqual(
-      updated.data.senses.map((sense) => sense.id),
-      entry.senses.map((sense) => sense.id),
-    );
-    assert.deepEqual(
-      updated.data.senses[0].examples.map((example) => example.id),
-      entry.senses[0].examples.map((example) => example.id),
-    );
-    const stale = await call('PUT', `admin/vocabulary/${entry.id}`, {
-      status: 409,
-      body,
-    });
-    assert.equal(stale.code, 'RESOURCE_VERSION_CONFLICT');
-  });
-  await run('filter vocabulary by Sense-level criteria', async () => {
-    const hit = await call(
-      'GET',
-      `admin/vocabulary?search=${word}&partOfSpeech=VERB&cefrLevels=A2`,
-    );
-    assert.equal(hit.data.length, 1);
-    const miss = await call(
-      'GET',
-      `admin/vocabulary?search=${word}&partOfSpeech=VERB&cefrLevels=A1`,
-    );
-    assert.equal(miss.data.length, 0);
-  });
-
-  await run('download CSV and XLSX templates (real files)', async () => {
-    const csv = await call('GET', 'admin/vocabulary/templates/csv', {
-      raw: true,
-    });
-    assert.match(csv.response.headers.get('content-type'), /^text\/csv/);
-    assert.match(csv.response.headers.get('content-disposition'), /attachment/);
-    assert.ok(csv.buffer.toString('utf8').includes('quả táo'));
-    const xlsx = await call('GET', 'admin/vocabulary/templates/xlsx', {
-      raw: true,
-    });
-    assert.equal(xlsx.buffer.subarray(0, 2).toString(), 'PK');
-  });
-
-  const importWord = `import-${tag}`;
-  let batchId = '';
-  await run('upload sample CSV, map, validate and preview', async () => {
-    const header =
-      'word,ipa_us,ipa_uk,part_of_speech,meaning_vi,cefr_level,categories,usage_note,example_en,example_vi,status';
-    const rows = [
-      `${importWord},/ɪmˈpɔːrt/,,noun,hàng nhập khẩu,B1,Smoke Topic ${tag},,Import goods.,Hàng nhập khẩu.,`,
-      `${importWord},/ɪmˈpɔːrt/,,noun,hàng nhập khẩu,B1,Smoke Topic ${tag},,Import more goods.,Nhập thêm hàng.,`,
-      `${importWord},/ɪmˈpɔːrt/,,verb,nhập khẩu,B1,,,We import tea.,Chúng tôi nhập khẩu trà.,`,
-      `bad-${tag},/b/,,nounn,sai loại từ,,,,Bad.,Sai.,`,
-    ];
-    const form = new FormData();
-    form.append(
-      'file',
-      new Blob([`﻿${[header, ...rows].join('\r\n')}\r\n`], {
-        type: 'text/csv',
-      }),
-      'smoke.csv',
-    );
-    const upload = await call('POST', 'admin/vocabulary-imports/uploads', {
-      status: 201,
-      form,
-    });
-    batchId = upload.data.importBatchId;
-    assert.equal(upload.data.totalRows, 4);
-    await call('PUT', `admin/vocabulary-imports/${batchId}/mapping`, {
-      body: { mapping: upload.data.suggestedColumnMapping },
-    });
-    const validated = await call(
-      'POST',
-      `admin/vocabulary-imports/${batchId}/validate`,
-    );
-    assert.deepEqual(
-      Object.fromEntries(
-        [
-          'validRows',
-          'invalidRows',
-          'newEntries',
-          'newSenses',
-          'newExamples',
-        ].map((key) => [key, validated.data.validation[key]]),
-      ),
-      {
-        validRows: 3,
-        invalidRows: 1,
-        newEntries: 1,
-        newSenses: 2,
-        newExamples: 3,
-      },
-    );
-    const preview = await call(
-      'GET',
-      `admin/vocabulary-imports/${batchId}/preview`,
-    );
-    assert.equal(preview.data.groups.length, 1);
-    const report = await call(
-      'GET',
-      `admin/vocabulary-imports/${batchId}/error-report`,
-      { raw: true },
-    );
-    assert.match(report.buffer.toString('utf8'), /INVALID_PART_OF_SPEECH/);
-  });
-  await run(
-    'confirm the import and verify the created Entry/Sense/Example',
-    async () => {
-      const result = await call(
-        'POST',
-        `admin/vocabulary-imports/${batchId}/confirm`,
-      );
-      assert.equal(result.data.status, 'PARTIALLY_COMPLETED');
-      assert.deepEqual(
-        [
-          result.data.createdEntries,
-          result.data.createdSenses,
-          result.data.createdExamples,
-        ],
-        [1, 2, 3],
-      );
-      const again = await call(
-        'POST',
-        `admin/vocabulary-imports/${batchId}/confirm`,
-      );
-      assert.deepEqual(again.data, result.data);
-      const found = await call('GET', `admin/vocabulary?search=${importWord}`);
-      assert.equal(found.data[0].sensesCount, 2);
-    },
-  );
-  await run('import history and dashboard statistics', async () => {
-    const history = await call(
-      'GET',
-      `admin/vocabulary-imports?search=smoke.csv`,
-    );
+  await run('review roles and recent sign-ins', async () => {
+    const roles = await call('GET', 'admin/roles');
     assert.ok(
-      history.data.some(
-        (item) => item.id === batchId && item.status === 'PARTIALLY_COMPLETED',
+      roles.data.some(
+        (item) =>
+          item.role === 'SUPER_ADMIN' &&
+          item.permissions.includes('admins:read'),
       ),
     );
-    const overview = await call('GET', 'admin/dashboard/overview');
-    assert.ok(overview.data.totalVocabularyEntries >= 2);
-    const distribution = await call(
+    const tracking = await call(
       'GET',
-      'admin/dashboard/category-distribution',
+      'admin/dashboard/user-tracking?windowMinutes=60',
     );
-    assert.ok(
-      distribution.data.some(
-        (row) => row.categoryId === categoryId && row.senseCount >= 2,
-      ),
-    );
+    assert.equal(tracking.data.windowMinutes, 60);
   });
+
   await run('refresh rotation, then logout revokes the session', async () => {
     const refreshed = await call('POST', 'admin/auth/refresh', {
       auth: false,

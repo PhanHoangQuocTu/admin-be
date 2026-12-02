@@ -1,10 +1,31 @@
+import { applyDecorators } from '@nestjs/common';
+import { Transform } from 'class-transformer';
 import {
+  IsNotEmpty,
+  IsString,
+  MaxLength,
+  MinLength,
   isUUID,
   registerDecorator,
   type ValidationArguments,
   type ValidationOptions,
 } from 'class-validator';
-import { hasControlCharacters } from '../text/normalize.js';
+import { collapseWhitespace, hasControlCharacters } from '../text/normalize.js';
+
+export const FULL_NAME_MIN_LENGTH = 2;
+export const FULL_NAME_MAX_LENGTH = 150;
+
+export const FullName = () =>
+  applyDecorators(
+    Transform(({ value }: { value: unknown }) =>
+      typeof value === 'string' ? collapseWhitespace(value) : value,
+    ),
+    IsNotEmpty(),
+    IsString(),
+    MinLength(FULL_NAME_MIN_LENGTH),
+    MaxLength(FULL_NAME_MAX_LENGTH),
+    NoControlCharacters(),
+  );
 
 export const UUID_LIST_CONSTRAINT = 'isUuidList';
 export const UUID_LIST_PREFIX = `${UUID_LIST_CONSTRAINT}:`;
@@ -37,13 +58,15 @@ export function IsUuidList(options?: ValidationOptions) {
     });
 }
 
-/** Rejects control characters (IPA and Vietnamese text remain fully allowed). */
-export function NoControlCharacters(options?: ValidationOptions) {
-  return (target: object, propertyName: string): void =>
+/** Rejects control characters while allowing Unicode text. */
+export function NoControlCharacters(
+  options?: ValidationOptions,
+): PropertyDecorator {
+  return (target, propertyName) =>
     registerDecorator({
       name: 'noControlCharacters',
       target: target.constructor,
-      propertyName,
+      propertyName: String(propertyName),
       options,
       validator: {
         validate: (value: unknown) =>

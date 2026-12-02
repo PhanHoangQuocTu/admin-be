@@ -10,6 +10,6 @@ Sinh `JWT_ACCESS_SECRET` ngẫu nhiên ít nhất 32 bytes, cấp qua secret man
 
 DB runtime least privilege, migration role riêng theo deployment policy; TLS certificate validated, không rejectUnauthorized=false. Redis đã tắt ở Phase 1.
 
-Logger không body/auth/cookie/credentials. Unknown500 generic, không SQL/path/stack. Swagger production disabled, CORS không thay auth. Trust proxy có kiểm soát; throttler toàn cục in-memory chỉ một process (login brute-force dùng PostgreSQL nên dùng chung nhiều instance). CORS là allow-list chính xác theo request, không bao giờ wildcard với credentials. Upload import: kiểm loại file theo nội dung, giới hạn kích thước/dòng/cột/cell, ZIP-bomb guard, không thực thi công thức, file không lưu đĩa; CSV/XLSX báo cáo vô hiệu hóa formula.
+Logger không body/auth/cookie/credentials. Unknown500 generic, không SQL/path/stack. Swagger production disabled, CORS không thay auth. Trust proxy có kiểm soát; throttler toàn cục in-memory chỉ một process (login brute-force dùng PostgreSQL nên dùng chung nhiều instance). CORS là allow-list chính xác theo request, không bao giờ wildcard với credentials.
 
 Không xoá volumes/drop DB/revert schema/deploy production khi chưa được phép. Backup/restore, incident response, patch cadence, retention và penetration test là việc operator trước go-live.

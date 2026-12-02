@@ -6,15 +6,9 @@ import {
   PUBLIC_ROUTE,
   REQUIRED_PERMISSIONS,
 } from '../../src/modules/authorization/auth.decorators.js';
+import { RolesController } from '../../src/modules/authorization/roles.controller.js';
 import { HealthController } from '../../src/modules/health/health.controller.js';
 import { UsersController } from '../../src/modules/users/users.controller.js';
-import { VocabularyCategoriesController } from '../../src/modules/vocabulary-categories/vocabulary-categories.controller.js';
-import {
-  VocabularyImportsController,
-  VocabularyTemplatesController,
-} from '../../src/modules/vocabulary-imports/vocabulary-imports.controller.js';
-import { VocabularyController } from '../../src/modules/vocabulary/vocabulary.controller.js';
-
 type Route = {
   controller: string;
   method: string;
@@ -38,12 +32,9 @@ const CONTROLLERS = [
   AppController,
   HealthController,
   AuthController,
+  RolesController,
   UsersController,
   DashboardController,
-  VocabularyCategoriesController,
-  VocabularyTemplatesController,
-  VocabularyImportsController,
-  VocabularyController,
 ];
 
 function routes(): Array<
@@ -85,7 +76,7 @@ describe('route authorization policy (every endpoint declares a decision)', () =
   const all = routes();
 
   it('discovers the full route table', () => {
-    expect(all.length).toBeGreaterThanOrEqual(50);
+    expect(all.length).toBeGreaterThanOrEqual(20);
   });
 
   it('declares either @Public() or @RequirePermissions() on every route', () => {
@@ -97,7 +88,7 @@ describe('route authorization policy (every endpoint declares a decision)', () =
     ).toEqual([]);
   });
 
-  it('keeps the public surface minimal: only login/refresh/logout, health and hello', () => {
+  it('keeps the public surface minimal: session entry points, health and service name', () => {
     const publicRoutes = all
       .filter((route) => route.publicRoute)
       .map((route) => `${METHODS[route.verb]} ${route.fullPath}`)
@@ -124,10 +115,13 @@ describe('route authorization policy (every endpoint declares a decision)', () =
         route.permissions.length === 0,
     );
     // Empty permission lists are reserved for self-service auth routes (me, change-password, logout-all).
-    expect(open.map((route) => route.fullPath).sort()).toEqual([
-      '/admin/auth/change-password',
-      '/admin/auth/logout-all',
-      '/admin/auth/me',
+    expect(
+      open.map((route) => `${METHODS[route.verb]} ${route.fullPath}`).sort(),
+    ).toEqual([
+      'GET /admin/auth/me',
+      'PATCH /admin/auth/me',
+      'POST /admin/auth/change-password',
+      'POST /admin/auth/logout-all',
     ]);
   });
 
@@ -138,29 +132,12 @@ describe('route authorization policy (every endpoint declares a decision)', () =
     expect(role?.permissions).toEqual(['admins:assign-role']);
   });
 
-  it('never exposes a destructive HTTP DELETE that physically removes users or vocabulary (soft delete only)', () => {
-    // DELETE handlers exist for users/entries/categories but are implemented as archive operations.
+  it('never exposes a destructive HTTP DELETE that physically removes users (soft delete only)', () => {
+    // The account DELETE handler is implemented as a soft archive.
     const deletes = all
       .filter((route) => METHODS[route.verb] === 'DELETE')
       .map((route) => route.fullPath)
       .sort();
-    expect(deletes).toEqual([
-      '/admin/users/:id',
-      '/admin/vocabulary/:id',
-      '/admin/vocabulary/categories/:id',
-    ]);
-  });
-
-  it('declares static vocabulary segments before the dynamic :id routes inside the controller', () => {
-    const vocabulary = all.filter(
-      (route) => route.controller === 'VocabularyController',
-    );
-    const order = vocabulary.map((route) => route.fullPath);
-    expect(order.indexOf('/admin/vocabulary/options')).toBeLessThan(
-      order.indexOf('/admin/vocabulary/:id'),
-    );
-    expect(order.indexOf('/admin/vocabulary/bulk-status')).toBeLessThan(
-      order.indexOf('/admin/vocabulary/:id'),
-    );
+    expect(deletes).toEqual(['/admin/users/:id']);
   });
 });

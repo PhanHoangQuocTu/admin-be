@@ -14,9 +14,6 @@ import { UsersModule } from './modules/users/users.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
-import { VocabularyImportsModule } from './modules/vocabulary-imports/vocabulary-imports.module.js';
-import { VocabularyModule } from './modules/vocabulary/vocabulary.module.js';
-import { VocabularyCategoriesModule } from './modules/vocabulary-categories/vocabulary-categories.module.js';
 import { ApiExceptionFilter } from './common/http/api-exception.filter.js';
 import { ResponseInterceptor } from './common/http/response.interceptor.js';
 
@@ -58,12 +55,6 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     AuthModule,
     DashboardModule,
-    // Order matters: modules owning static `/admin/vocabulary/*` segments (categories,
-    // templates) are registered before VocabularyModule, whose `GET :id` would otherwise
-    // capture them.
-    VocabularyCategoriesModule,
-    VocabularyImportsModule,
-    VocabularyModule,
     HealthModule,
   ],
   controllers: [AppController],

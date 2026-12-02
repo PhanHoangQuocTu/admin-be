@@ -13,5 +13,4 @@
 Threat assumptions và operator actions ở [operations/SECURITY.md](../operations/SECURITY.md). Không tự chạy security scan có network/production side effects hoặc tạo cloud infrastructure.
 
 - MUST mọi route admin khai báo quyết định phân quyền (`@Public()` hoặc `@RequirePermissions()`; thiếu = 403, có test quét metadata); quyền kiểm lại theo trạng thái DB mỗi request (không tin claim cũ).
-- MUST import: loại file theo nội dung, giới hạn kích thước/dòng/cột/cell, ZIP-bomb guard, không evaluate công thức, CSV/XLSX xuất ra vô hiệu hóa formula, không lưu file nhị phân, không log nội dung file.
 - MUST audit log append-only, ghi cùng transaction với thay đổi, sanitize (không password/token/hash/cookie).

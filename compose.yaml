@@ -1,4 +1,4 @@
-name: nestjs-boilerplate
+name: admin-be
 
 services:
   postgres:

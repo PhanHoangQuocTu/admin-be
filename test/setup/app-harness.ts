@@ -11,7 +11,6 @@ import { parseEnvironment } from '../../src/config/env.validation.js';
 import { Role, RecordStatus } from '../../src/database/entities/enums.js';
 import { User } from '../../src/database/entities/user.entity.js';
 import { hashPassword } from '../../src/modules/auth/password.service.js';
-import { seedCategories } from '../../src/database/seeds/seed-categories.js';
 import { testEnvironment } from '../fixtures/environment.js';
 import { assertInfraTestEnvironment } from './infra-safety.js';
 import {
@@ -39,7 +38,6 @@ export interface TestUser {
 
 export interface HarnessOptions {
   env?: Record<string, string>;
-  categories?: boolean;
 }
 
 export interface CallOptions {
@@ -49,14 +47,6 @@ export interface CallOptions {
   headers?: Record<string, string>;
   cookie?: string;
   ip?: string;
-  /** Extra multipart text fields sent with `attach`. */
-  fields?: Record<string, string>;
-  attach?: {
-    field: string;
-    buffer: Buffer;
-    filename: string;
-    contentType?: string;
-  };
 }
 
 /**
@@ -81,7 +71,6 @@ export class TestApp {
       OBSERVE_APP_KEY: '',
       OBSERVE_APP_SECRET: '',
       THROTTLE_LIMIT: '10000',
-      IMPORT_MAX_ACTIVE_BATCHES: '100',
       ...options.env,
     };
     for (const [key, value] of Object.entries(environment))
@@ -90,7 +79,6 @@ export class TestApp {
     const database = await createIsolatedDatabase(env);
     try {
       await database.source.runMigrations({ transaction: 'all' });
-      if (options.categories) await seedCategories(database.source);
       const { AppModule } = await import('../../src/app.module.js');
       const fixture = await Test.createTestingModule({ imports: [AppModule] })
         .overrideProvider(DataSource)
@@ -142,15 +130,7 @@ export class TestApp {
     for (const [name, value] of Object.entries(options.headers ?? {}))
       req = req.set(name, value);
     if (options.query) req = req.query(options.query);
-    if (options.attach) {
-      for (const [name, value] of Object.entries(options.fields ?? {}))
-        req = req.field(name, value);
-      req = req.attach(options.attach.field, options.attach.buffer, {
-        filename: options.attach.filename,
-        contentType: options.attach.contentType,
-      });
-    } else if (options.body !== undefined)
-      req = req.send(options.body as object);
+    if (options.body !== undefined) req = req.send(options.body as object);
     return req;
   }
   get = (path: string, options?: CallOptions) =>

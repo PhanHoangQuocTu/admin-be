@@ -11,13 +11,10 @@ import {
   IsOptional,
   IsString,
   MaxLength,
-  MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  normalizeEmail,
-  collapseWhitespace,
-} from '../../../common/text/normalize.js';
+import { normalizeEmail } from '../../../common/text/normalize.js';
 import {
   PageQueryDto,
   toSortOrder,
@@ -26,7 +23,7 @@ import {
   SORT_ORDERS,
 } from '../../../common/pagination/pagination.js';
 import { RecordStatus, Role } from '../../../database/entities/enums.js';
-import { IsUuidList } from '../../../common/validation/decorators.js';
+import { FullName, IsUuidList } from '../../../common/validation/decorators.js';
 import { PASSWORD_MAX_LENGTH } from '../../auth/password-policy.js';
 
 export const USER_SORT_FIELDS = [
@@ -41,20 +38,13 @@ export const USER_SORT_FIELDS = [
 export type UserSortField = (typeof USER_SORT_FIELDS)[number];
 export const BULK_MAX = 100;
 
-const toFullName = Transform(({ value }: { value: unknown }) =>
-  typeof value === 'string' ? collapseWhitespace(value) : value,
-);
 const toEmail = Transform(({ value }: { value: unknown }) =>
   typeof value === 'string' ? normalizeEmail(value) : value,
 );
 
 export class CreateUserDto {
   @ApiProperty({ minLength: 2, maxLength: 150 })
-  @toFullName
-  @IsNotEmpty()
-  @IsString()
-  @MinLength(2)
-  @MaxLength(150)
+  @FullName()
   fullName!: string;
 
   @ApiProperty({ maxLength: 254 })
@@ -90,16 +80,12 @@ export class CreateUserDto {
 
 export class UpdateUserDto {
   @ApiPropertyOptional({ minLength: 2, maxLength: 150 })
-  @IsOptional()
-  @toFullName
-  @IsNotEmpty()
-  @IsString()
-  @MinLength(2)
-  @MaxLength(150)
+  @ValidateIf((_input: unknown, value: unknown) => value !== undefined)
+  @FullName()
   fullName?: string;
 
   @ApiPropertyOptional({ maxLength: 254 })
-  @IsOptional()
+  @ValidateIf((_input: unknown, value: unknown) => value !== undefined)
   @toEmail
   @IsNotEmpty()
   @IsEmail()
@@ -179,6 +165,11 @@ export class BulkUserStatusDto {
 }
 
 export class UsersQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ enum: ['admin', 'user'] })
+  @IsOptional()
+  @IsIn(['admin', 'user'])
+  accountType?: 'admin' | 'user';
+
   @ApiPropertyOptional({
     maxLength: 100,
     description: 'Matches fullName or email',

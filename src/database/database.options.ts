@@ -1,35 +1,16 @@
 import type { DataSourceOptions } from 'typeorm';
-import { fileURLToPath } from 'node:url';
 import type { Env } from '../config/env.schema.js';
 import { AuditLog } from './entities/audit-log.entity.js';
 import { AuthSession } from './entities/auth-session.entity.js';
 import { LoginAttempt } from './entities/login-attempt.entity.js';
 import { User } from './entities/user.entity.js';
-import {
-  VocabularyImportBatch,
-  VocabularyImportRow,
-} from './entities/vocabulary-import.entities.js';
-import {
-  VocabularyCategory,
-  VocabularyEntry,
-  VocabularyExample,
-  VocabularySense,
-  VocabularySenseCategory,
-} from './entities/vocabulary.entities.js';
-
-export const ENTITIES = [
-  User,
-  AuthSession,
-  LoginAttempt,
-  AuditLog,
-  VocabularyCategory,
-  VocabularyEntry,
-  VocabularySense,
-  VocabularyExample,
-  VocabularySenseCategory,
-  VocabularyImportBatch,
-  VocabularyImportRow,
-];
+import { CreateUsersAndSessions1793700000000 } from './migrations/1793700000000-CreateUsersAndSessions.js';
+import { AdminAuthFoundation1793800000000 } from './migrations/1793800000000-AdminAuthFoundation.js';
+import { AuditAndLoginAttempts1793800000001 } from './migrations/1793800000001-AuditAndLoginAttempts.js';
+import { VocabularyCatalog1793800000002 } from './migrations/1793800000002-VocabularyCatalog.js';
+import { VocabularyImports1793800000003 } from './migrations/1793800000003-VocabularyImports.js';
+import { RemoveVocabulary1793800000004 } from './migrations/1793800000004-RemoveVocabulary.js';
+export const ENTITIES = [User, AuthSession, LoginAttempt, AuditLog];
 
 export function databaseOptions(env: Env): DataSourceOptions {
   return {
@@ -51,9 +32,12 @@ export function databaseOptions(env: Env): DataSourceOptions {
     logging: false,
     entities: ENTITIES,
     migrations: [
-      fileURLToPath(
-        new URL('./migrations/*{.js,.ts}', import.meta.url),
-      ).replace(/\\/g, '/'),
+      CreateUsersAndSessions1793700000000,
+      AdminAuthFoundation1793800000000,
+      AuditAndLoginAttempts1793800000001,
+      VocabularyCatalog1793800000002,
+      VocabularyImports1793800000003,
+      RemoveVocabulary1793800000004,
     ],
   };
 }

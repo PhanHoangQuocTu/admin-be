@@ -82,7 +82,7 @@ export async function seedBootstrapAdmin(
   const created = (result.raw as unknown[]).length > 0;
   log(
     created
-      ? 'Bootstrap admin created (password change required at first login).'
+      ? 'Bootstrap admin created (name and password setup required at first login).'
       : 'Bootstrap admin already exists; nothing changed.',
   );
   return created ? 'created' : 'exists';

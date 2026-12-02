@@ -1,7 +1,14 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsString,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { normalizeEmail } from '../../../common/text/normalize.js';
+import { FullName } from '../../../common/validation/decorators.js';
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -25,7 +32,22 @@ export class LoginDto {
   password!: string;
 }
 
+export class UpdateOwnProfileDto {
+  @ApiProperty({ minLength: 2, maxLength: 150 })
+  @FullName()
+  fullName!: string;
+}
+
 export class ChangePasswordDto {
+  @ApiPropertyOptional({
+    minLength: 2,
+    maxLength: 150,
+    description: 'Required when the account must complete first-time setup.',
+  })
+  @ValidateIf((_input: unknown, value: unknown) => value !== undefined)
+  @FullName()
+  fullName?: string;
+
   @ApiProperty({ writeOnly: true })
   @IsNotEmpty()
   @IsString()
@@ -64,7 +86,7 @@ export class LoginResponseDto {
   expiresIn!: number;
   @ApiProperty({
     description:
-      'True when the account must change its password; only /admin/auth/me, /change-password and /logout are then allowed.',
+      'True when the account must submit its full name and change its password before using the console.',
   })
   requiresPasswordChange!: boolean;
   @ApiProperty({ type: AuthUserDto }) user!: AuthUserDto;

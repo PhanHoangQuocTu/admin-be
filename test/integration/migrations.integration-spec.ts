@@ -14,14 +14,8 @@ const EXPECTED_TABLES = [
   'audit_logs',
   'auth_login_attempts',
   'auth_sessions',
+  'migrations',
   'users',
-  'vocabulary_categories',
-  'vocabulary_entries',
-  'vocabulary_examples',
-  'vocabulary_import_batches',
-  'vocabulary_import_rows',
-  'vocabulary_sense_categories',
-  'vocabulary_senses',
 ];
 
 describe('database migrations (disposable schemas, real PostgreSQL)', () => {
@@ -38,7 +32,7 @@ describe('database migrations (disposable schemas, real PostgreSQL)', () => {
       )
     ).map((row: { table_name: string }) => row.table_name) as string[];
 
-  it('applies every migration to an empty schema and creates all Phase 1 tables', async () => {
+  it('applies every migration to an empty schema and creates only Admin Console tables', async () => {
     assertInfraTestEnvironment(process.env);
     database = await createIsolatedDatabase(env());
     const executed = await database.source.runMigrations({
@@ -50,10 +44,9 @@ describe('database migrations (disposable schemas, real PostgreSQL)', () => {
       'AuditAndLoginAttempts1793800000001',
       'VocabularyCatalog1793800000002',
       'VocabularyImports1793800000003',
+      'RemoveVocabulary1793800000004',
     ]);
-    expect(await tables(database.source)).toEqual(
-      expect.arrayContaining(EXPECTED_TABLES),
-    );
+    expect((await tables(database.source)).sort()).toEqual(EXPECTED_TABLES);
   });
 
   it('is a no-op when nothing is pending', async () => {
@@ -65,7 +58,7 @@ describe('database migrations (disposable schemas, real PostgreSQL)', () => {
     expect(await database.source.showMigrations()).toBe(false);
   });
 
-  it('creates the required indexes and constraints (unique, partial, FK RESTRICT, CHECK)', async () => {
+  it('creates the required account indexes and foreign keys', async () => {
     database = await createIsolatedDatabase(env());
     await database.source.runMigrations({ transaction: 'all' });
     const indexes: Array<{ indexname: string; indexdef: string }> =
@@ -80,32 +73,12 @@ describe('database migrations (disposable schemas, real PostgreSQL)', () => {
       'users_role_idx',
       'users_status_idx',
       'users_created_at_idx',
-      'vocabulary_entries_normalized_word_unique',
-      'vocabulary_entries_status_idx',
-      'vocabulary_entries_updated_at_idx',
-      'vocabulary_senses_entry_idx',
-      'vocabulary_senses_part_of_speech_idx',
-      'vocabulary_senses_cefr_level_idx',
-      'vocabulary_senses_normalized_meaning_idx',
-      'vocabulary_categories_slug_unique',
-      'vocabulary_categories_status_idx',
-      'vocabulary_categories_sort_order_idx',
-      'vocabulary_sense_categories_category_idx',
-      'vocabulary_import_batches_status_idx',
-      'vocabulary_import_batches_created_at_idx',
-      'vocabulary_import_batches_created_by_idx',
       'auth_sessions_token_hash_unique',
       'auth_sessions_family_idx',
       'auth_login_attempts_account_ip_idx',
       'audit_logs_actor_idx',
     ])
       expect(byName.has(name), name).toBe(true);
-    expect(byName.get('vocabulary_senses_identity_unique')).toMatch(
-      /UNIQUE.*\(entry_id, part_of_speech, md5\(\(normalized_meaning_vi\)::text\)\).*WHERE \(archived_at IS NULL\)/,
-    );
-    expect(byName.get('vocabulary_examples_identity_unique')).toMatch(
-      /UNIQUE.*WHERE \(archived_at IS NULL\)/,
-    );
     const foreignKeys: Array<{
       table_name: string;
       constraint_name: string;
@@ -120,22 +93,8 @@ describe('database migrations (disposable schemas, real PostgreSQL)', () => {
       foreignKeys
         .filter((key) => key.table_name === table)
         .map((key) => key.delete_rule);
-    // Valuable content is never cascaded; only sessions and staging rows are.
-    for (const table of [
-      'vocabulary_senses',
-      'vocabulary_examples',
-      'vocabulary_sense_categories',
-      'vocabulary_entries',
-      'audit_logs',
-    ])
-      expect(
-        rule(table).every(
-          (value) => value === 'RESTRICT' || value === 'NO ACTION',
-        ),
-        table,
-      ).toBe(true);
+    expect(rule('audit_logs')).toEqual(['NO ACTION']);
     expect(rule('auth_sessions')).toContain('CASCADE');
-    expect(rule('vocabulary_import_rows')).toEqual(['CASCADE']);
   });
 
   it('preserves legacy boilerplate data while evolving the schema (USER→LEARNER, is_active→status)', async () => {
@@ -214,20 +173,40 @@ describe('database migrations (disposable schemas, real PostgreSQL)', () => {
     ).rejects.toMatchObject({ constraint: 'users_normalized_email_unique' });
   });
 
+  it('restores the legacy schema on rollback and refuses to drop populated tables', async () => {
+    database = await createIsolatedDatabase(env());
+    const { source } = database;
+    await source.runMigrations({ transaction: 'all' });
+    await source.undoLastMigration({ transaction: 'all' });
+    expect(
+      (await tables(source)).filter((name) => name.startsWith('vocabulary_')),
+    ).toHaveLength(7);
+    const id = randomUUID();
+    await source.query(
+      `INSERT INTO vocabulary_categories (id, name, normalized_name, slug) VALUES ($1, 'Legacy', 'legacy', 'legacy')`,
+      [id],
+    );
+    await expect(source.runMigrations({ transaction: 'all' })).rejects.toThrow(
+      'Cannot remove vocabulary_categories',
+    );
+    expect(await source.query('SELECT id FROM vocabulary_categories')).toEqual([
+      { id },
+    ]);
+    expect(await source.showMigrations()).toBe(true);
+  });
+
   it('reverts cleanly on a disposable schema and can be re-applied', async () => {
     database = await createIsolatedDatabase(env());
     await database.source.runMigrations({ transaction: 'all' });
-    for (let index = 0; index < 5; index += 1)
+    for (let index = 0; index < 6; index += 1)
       await database.source.undoLastMigration({ transaction: 'all' });
     const remaining = await tables(database.source);
     // Only the migrations bookkeeping table remains after a full revert.
     expect(remaining.filter((name) => name !== 'migrations')).toEqual([]);
     expect(
       await database.source.runMigrations({ transaction: 'all' }),
-    ).toHaveLength(5);
-    expect(await tables(database.source)).toEqual(
-      expect.arrayContaining(EXPECTED_TABLES),
-    );
+    ).toHaveLength(6);
+    expect((await tables(database.source)).sort()).toEqual(EXPECTED_TABLES);
   });
 
   it('reverting only the user migration restores the boilerplate columns and keeps rows', async () => {
@@ -238,7 +217,7 @@ describe('database migrations (disposable schemas, real PostgreSQL)', () => {
       `INSERT INTO users (id, full_name, email, normalized_email, role, status, password_hash) VALUES ($1, 'Down Test', 'down@example.test', 'down@example.test', 'SUPER_ADMIN', 'INACTIVE', 'h')`,
       [id],
     );
-    for (let index = 0; index < 4; index += 1)
+    for (let index = 0; index < 5; index += 1)
       await database.source.undoLastMigration({ transaction: 'all' });
     const rows: Array<Record<string, unknown>> = await database.source.query(
       'SELECT display_name, role, is_active, password_hash FROM users WHERE id = $1',

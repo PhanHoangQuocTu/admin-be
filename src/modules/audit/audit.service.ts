@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import type { RequestMeta } from '../../common/http/request-meta.js';
 import { AuditLog } from '../../database/entities/audit-log.entity.js';
+import type { Role } from '../../database/entities/enums.js';
 
 export const AuditAction = {
   LOGIN_SUCCESS: 'LOGIN_SUCCESS',
@@ -18,19 +19,6 @@ export const AuditAction = {
   USER_ROLE_CHANGED: 'USER_ROLE_CHANGED',
   USER_ARCHIVED: 'USER_ARCHIVED',
   USER_RESTORED: 'USER_RESTORED',
-  VOCABULARY_CREATED: 'VOCABULARY_CREATED',
-  VOCABULARY_UPDATED: 'VOCABULARY_UPDATED',
-  VOCABULARY_STATUS_CHANGED: 'VOCABULARY_STATUS_CHANGED',
-  VOCABULARY_ARCHIVED: 'VOCABULARY_ARCHIVED',
-  VOCABULARY_RESTORED: 'VOCABULARY_RESTORED',
-  CATEGORY_CREATED: 'CATEGORY_CREATED',
-  CATEGORY_UPDATED: 'CATEGORY_UPDATED',
-  CATEGORY_STATUS_CHANGED: 'CATEGORY_STATUS_CHANGED',
-  CATEGORY_ARCHIVED: 'CATEGORY_ARCHIVED',
-  CATEGORY_RESTORED: 'CATEGORY_RESTORED',
-  IMPORT_CONFIRMED: 'IMPORT_CONFIRMED',
-  IMPORT_COMPLETED: 'IMPORT_COMPLETED',
-  IMPORT_FAILED: 'IMPORT_FAILED',
 } as const;
 export type AuditActionKey = (typeof AuditAction)[keyof typeof AuditAction];
 
@@ -64,6 +52,24 @@ export class AuditService {
   constructor(
     @InjectRepository(AuditLog) private readonly logs: Repository<AuditLog>,
   ) {}
+
+  recordSuccessfulLogin(
+    actor: { id: string; role: Role },
+    meta: RequestMeta,
+    manager: EntityManager,
+  ): Promise<void> {
+    return this.record(
+      {
+        actorId: actor.id,
+        action: AuditAction.LOGIN_SUCCESS,
+        targetType: 'USER',
+        targetId: actor.id,
+        metadata: { actorRole: actor.role },
+        meta,
+      },
+      manager,
+    );
+  }
 
   /**
    * Pass the transaction's EntityManager for business mutations so the audit row

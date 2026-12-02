@@ -255,6 +255,59 @@ describe('RBAC and user management (real PostgreSQL, production modules)', () =>
     });
   });
 
+  describe('account activity and permissions', () => {
+    it('lists both administrator roles by last sign-in for SUPER_ADMIN only', async () => {
+      const root = await t.actor({ role: Role.SUPER_ADMIN });
+      const admin = await t.actor({ role: Role.ADMIN });
+      const query = { accountType: 'admin', sortBy: 'lastLoginAt' };
+      const result = await t.get('/admin/users', { token: root.token, query });
+      expect(result.status).toBe(200);
+      expect(result.body.data).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: root.id,
+            role: Role.SUPER_ADMIN,
+            lastLoginAt: expect.any(String),
+          }),
+          expect.objectContaining({
+            id: admin.id,
+            role: Role.ADMIN,
+            updatedAt: expect.any(String),
+          }),
+        ]),
+      );
+      const limited = await t.get('/admin/users', {
+        token: admin.token,
+        query,
+      });
+      expect(limited.status).toBe(200);
+      expect(limited.body.data).toEqual([]);
+    });
+
+    it('returns permissions from the server role policy', async () => {
+      const admin = await t.actor({ role: Role.ADMIN });
+      const response = await t.get('/admin/roles', { token: admin.token });
+      expect(response.status).toBe(200);
+      expect(response.body.data).toEqual(
+        expect.arrayContaining([
+          {
+            role: Role.SUPER_ADMIN,
+            permissions: expect.arrayContaining([
+              'admins:read',
+              'admins:assign-role',
+            ]),
+          },
+          {
+            role: Role.ADMIN,
+            permissions: expect.not.arrayContaining(['admins:assign-role']),
+          },
+          { role: Role.LEARNER, permissions: [] },
+        ]),
+      );
+      expect((await t.get('/admin/roles')).status).toBe(401);
+    });
+  });
+
   describe('list, search, filter, sort, paginate', () => {
     let tag: string;
     beforeAll(async () => {

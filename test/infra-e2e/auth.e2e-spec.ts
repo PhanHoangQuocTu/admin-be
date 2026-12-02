@@ -53,7 +53,7 @@ describe('admin authentication (real PostgreSQL, production modules)', () => {
           'dashboard:read',
           'users:read',
           'admins:create',
-          'vocabulary:create',
+          'roles:read',
         ]),
       );
       const text = JSON.stringify(response.body);
@@ -446,6 +446,31 @@ describe('admin authentication (real PostgreSQL, production modules)', () => {
       expect(JSON.stringify(response.body)).not.toMatch(/hash/i);
     });
 
+    it('lets an ADMIN update only their own display name', async () => {
+      const admin = await t.actor({
+        role: Role.ADMIN,
+        fullName: 'Initial Name',
+      });
+      const invalid = await t.patch('/admin/auth/me', {
+        token: admin.token,
+        body: { fullName: 'Updated Name', role: Role.SUPER_ADMIN },
+      });
+      expect(invalid.status).toBe(422);
+      const result = await t.patch('/admin/auth/me', {
+        token: admin.token,
+        body: { fullName: '  Updated   Name  ' },
+      });
+      expect(result.status).toBe(200);
+      expect(result.body.data).toMatchObject({
+        id: admin.id,
+        email: admin.email,
+        role: Role.ADMIN,
+        fullName: 'Updated Name',
+      });
+      const profile = await t.get('/admin/auth/me', { token: admin.token });
+      expect(profile.body.data.fullName).toBe('Updated Name');
+    });
+
     it('applies deactivation immediately to an already-issued access token', async () => {
       const admin = await t.actor();
       await t.source
@@ -662,15 +687,13 @@ describe('admin authentication (real PostgreSQL, production modules)', () => {
       for (const path of [
         '/admin/users',
         '/admin/dashboard/overview',
-        '/admin/vocabulary',
-        '/admin/vocabulary/categories',
-        '/admin/vocabulary-imports',
+        '/admin/roles',
       ]) {
         const blocked = await t.get(path, { token: session.token });
         expect(blocked.status).toBe(403);
         expect(blocked.body.code).toBe('PASSWORD_CHANGE_REQUIRED');
         expect(blocked.body.message).toBe(
-          'Bạn cần thay đổi mật khẩu mặc định trước khi tiếp tục sử dụng hệ thống.',
+          'Vui lòng hoàn tất hồ sơ và đổi mật khẩu trước khi tiếp tục.',
         );
       }
       expect(
@@ -691,13 +714,22 @@ describe('admin authentication (real PostgreSQL, production modules)', () => {
         admin as { email: string; password: string },
       );
       const newPassword = 'NewSecurePassword@2026';
+      const input = {
+        currentPassword: 'admin123@',
+        newPassword,
+        confirmPassword: newPassword,
+      };
+      const incomplete = await t.post('/admin/auth/change-password', {
+        token: session.token,
+        body: input,
+      });
+      expect(incomplete.status).toBe(422);
+      expect(incomplete.body.errors).toEqual([
+        expect.objectContaining({ field: 'fullName', code: 'REQUIRED_FIELD' }),
+      ]);
       const response = await t.post('/admin/auth/change-password', {
         token: session.token,
-        body: {
-          currentPassword: 'admin123@',
-          newPassword,
-          confirmPassword: newPassword,
-        },
+        body: { ...input, fullName: '  Nguyễn   An  ' },
       });
       expect(response.status).toBe(200);
       expect(response.body.code).toBe('PASSWORD_CHANGED');
@@ -716,11 +748,22 @@ describe('admin authentication (real PostgreSQL, production modules)', () => {
           })
         ).status,
       ).toBe(401);
+      const activated = await t.source.getRepository(User).findOneByOrFail({
+        id: admin.id,
+      });
       const relogin = await t.post('/admin/auth/login', {
         body: { email: admin.email, password: newPassword },
       });
       expect(relogin.status).toBe(200);
       expect(relogin.body.data.requiresPasswordChange).toBe(false);
+      expect(relogin.body.data.user.fullName).toBe('Nguyễn An');
+      const stored = await t.source.getRepository(User).findOneByOrFail({
+        id: admin.id,
+      });
+      expect(stored.updatedAt).toEqual(activated.updatedAt);
+      expect(stored.lastLoginAt?.getTime()).toBeGreaterThanOrEqual(
+        stored.updatedAt.getTime(),
+      );
       const users = await t.get('/admin/users', {
         token: relogin.body.data.accessToken,
       });
@@ -730,6 +773,39 @@ describe('admin authentication (real PostgreSQL, production modules)', () => {
         .findOneBy({ action: 'PASSWORD_CHANGED', targetId: admin.id });
       expect(log).not.toBeNull();
       expect(JSON.stringify(log)).not.toContain(newPassword);
+    });
+
+    it('allows exactly one concurrent first-time setup and revokes both sessions', async () => {
+      const admin = await t.createUser({
+        password: 'admin123@',
+        mustChangePassword: true,
+      });
+      const credentials = { email: admin.email, password: 'admin123@' };
+      const first = await t.login(credentials);
+      const second = await t.login(credentials);
+      const newPassword = 'Onboarding-Passphrase-77';
+      const results = await Promise.all(
+        [first, second].map((session, index) =>
+          t.post('/admin/auth/change-password', {
+            token: session.token,
+            body: {
+              fullName: `Concurrent Name ${index}`,
+              currentPassword: credentials.password,
+              newPassword,
+              confirmPassword: newPassword,
+            },
+          }),
+        ),
+      );
+      expect(
+        results.map(({ status }) => status).filter((status) => status === 200),
+      ).toHaveLength(1);
+      for (const session of [first, second]) {
+        expect(
+          (await t.post('/admin/auth/refresh', { cookie: session.cookie }))
+            .status,
+        ).toBe(401);
+      }
     });
 
     it.each([

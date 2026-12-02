@@ -8,14 +8,6 @@ import {
   SeedRefusedError,
   resolveBootstrapPassword,
 } from '../../src/database/seeds/seed-admin.js';
-import {
-  seedCategories,
-  DEFAULT_CATEGORIES,
-} from '../../src/database/seeds/seed-categories.js';
-import {
-  DEV_SAMPLE_ADMIN,
-  seedDevFixtures,
-} from '../../src/database/seeds/seed-dev-fixtures.js';
 import { testEnvironment } from '../fixtures/environment.js';
 import { assertInfraTestEnvironment } from '../setup/infra-safety.js';
 import {
@@ -185,52 +177,5 @@ describe('seeders (empty database, re-runs, safety rules)', () => {
         'A-Long-Production-Secret-42',
       ),
     ).toBe(true);
-  });
-
-  it('seeds the 12 default categories once and leaves edits alone', async () => {
-    expect(await seedCategories(source)).toBe(12);
-    expect(await seedCategories(source)).toBe(0);
-    const names: Array<{ name: string }> = await source.query(
-      'SELECT name FROM vocabulary_categories ORDER BY sort_order',
-    );
-    expect(names.map((row) => row.name)).toEqual([...DEFAULT_CATEGORIES]);
-  });
-
-  it('seeds optional fixtures (learners, sample admin, multi-sense vocabulary) idempotently', async () => {
-    await seedCategories(source);
-    await seedDevFixtures(source);
-    const stats = async () => {
-      const [row]: Array<Record<string, string>> = await source.query(
-        `SELECT (SELECT count(*) FROM users) u, (SELECT count(*) FROM vocabulary_entries) e, (SELECT count(*) FROM vocabulary_senses) s, (SELECT count(*) FROM vocabulary_examples) x, (SELECT count(*) FROM vocabulary_sense_categories) l`,
-      );
-      return Object.values(row!).map(Number);
-    };
-    const first = await stats();
-    expect(first[0]).toBe(6);
-    expect(first[1]).toBe(8);
-    expect(first[2]).toBeGreaterThan(8);
-    await seedDevFixtures(source);
-    expect(await stats()).toEqual(first);
-    const learners = await source
-      .getRepository(User)
-      .findBy({ role: Role.LEARNER });
-    expect(learners).toHaveLength(5);
-    const sampleAdmin = await source
-      .getRepository(User)
-      .createQueryBuilder('user')
-      .addSelect('user.passwordHash')
-      .where('user.normalizedEmail = :email', { email: DEV_SAMPLE_ADMIN.email })
-      .getOneOrFail();
-    expect(
-      await verify(sampleAdmin.passwordHash!, DEV_SAMPLE_ADMIN.password),
-    ).toBe(true);
-    const record: Array<{ ipa_us: string; part_of_speech: string }> =
-      await source.query(
-        `SELECT s.ipa_us, s.part_of_speech FROM vocabulary_senses s JOIN vocabulary_entries e ON e.id = s.entry_id WHERE e.normalized_word = 'record' ORDER BY s.sort_order`,
-      );
-    expect(record.map((row) => row.ipa_us)).toEqual([
-      '/ˈrek.ərd/',
-      '/rɪˈkɔːrd/',
-    ]);
   });
 });

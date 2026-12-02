@@ -146,11 +146,11 @@ describe('HTTP contracts and security (real pipeline, dependency boundaries stub
     await app?.close();
   });
 
-  it('preserves GET / Hello World! without wrapping or prefix', async () => {
+  it('serves the API name at GET / without wrapping or prefix', async () => {
     await request(app.getHttpServer())
       .get('/')
       .expect(200)
-      .expect('Hello World!');
+      .expect('Admin Console API');
   });
 
   it('wraps liveness in the full standard envelope with the request ID', async () => {

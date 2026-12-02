@@ -10,14 +10,7 @@ export const Permission = {
   ADMINS_READ: 'admins:read',
   ADMINS_CREATE: 'admins:create',
   ADMINS_ASSIGN_ROLE: 'admins:assign-role',
-  VOCABULARY_READ: 'vocabulary:read',
-  VOCABULARY_CREATE: 'vocabulary:create',
-  VOCABULARY_UPDATE: 'vocabulary:update',
-  VOCABULARY_ARCHIVE: 'vocabulary:archive',
-  CATEGORIES_READ: 'categories:read',
-  CATEGORIES_MANAGE: 'categories:manage',
-  IMPORTS_CREATE: 'imports:create',
-  IMPORTS_READ: 'imports:read',
+  ROLES_READ: 'roles:read',
 } as const;
 
 export type PermissionKey = (typeof Permission)[keyof typeof Permission];
@@ -48,3 +41,9 @@ export const permissionsFor = (role: Role): PermissionKey[] => [
 
 export const hasPermission = (role: Role, permission: PermissionKey): boolean =>
   ROLE_PERMISSIONS[role].includes(permission);
+
+export const accountManagementRoles = () =>
+  Object.values(Role).map((role) => ({
+    role,
+    permissions: permissionsFor(role),
+  }));

@@ -17,23 +17,6 @@ const FIELD_LABELS: Record<string, string> = {
   role: 'Vai trò',
   status: 'Trạng thái',
   reason: 'Lý do',
-  word: 'Từ tiếng Anh',
-  version: 'Phiên bản dữ liệu',
-  partOfSpeech: 'Loại từ',
-  ipaUS: 'Phiên âm IPA (Mỹ)',
-  ipaUK: 'Phiên âm IPA (Anh)',
-  meaningVi: 'Nghĩa tiếng Việt',
-  cefrLevel: 'Trình độ CEFR',
-  usageNote: 'Ghi chú sử dụng',
-  categoryIds: 'Danh sách chủ đề',
-  senses: 'Danh sách nghĩa',
-  examples: 'Danh sách ví dụ',
-  exampleEn: 'Câu ví dụ tiếng Anh',
-  exampleVi: 'Bản dịch tiếng Việt',
-  name: 'Tên',
-  slug: 'Slug',
-  description: 'Mô tả',
-  sortOrder: 'Thứ tự',
   userIds: 'Danh sách người dùng',
   ids: 'Danh sách mã',
   page: 'Trang',
@@ -46,6 +29,12 @@ interface Rule {
   code: string;
   message: (label: string) => string;
 }
+
+export const requiredField = (field: string): FieldError => ({
+  field,
+  code: 'REQUIRED_FIELD',
+  message: RULES.isNotEmpty!.message(FIELD_LABELS[field] ?? 'Trường này'),
+});
 
 const RULES: Record<string, Rule> = {
   isNotEmpty: {
@@ -132,28 +121,17 @@ const RULES: Record<string, Rule> = {
   },
 };
 
-/** Field-specific wording mandated by the spec, keyed by `property.constraint`. */
-const OVERRIDES: Record<string, Rule> = {
-  'ipaUS.isNotEmpty': {
-    code: 'REQUIRED_FIELD',
-    message: () => 'Phiên âm IPA (Mỹ) là trường bắt buộc.',
-  },
-  'examples.arrayMinSize': {
-    code: 'VOCABULARY_EXAMPLE_REQUIRED',
-    message: () => 'Mỗi nghĩa của từ vựng phải có ít nhất một câu ví dụ.',
-  },
-  'senses.arrayMinSize': {
-    code: 'VOCABULARY_SENSE_REQUIRED',
-    message: () => 'Mỗi từ vựng phải có ít nhất một nghĩa.',
-  },
-  'cefrLevel.isEnum': {
-    code: 'INVALID_CEFR_LEVEL',
-    message: () =>
-      'Trình độ CEFR không hợp lệ. Vui lòng chọn một giá trị được hỗ trợ.',
-  },
-};
-
-const PRIORITY = ['isNotEmpty', 'isDefined', 'whitelistValidation'];
+const PRIORITY = [
+  'isNotEmpty',
+  'isDefined',
+  'whitelistValidation',
+  'isString',
+  'isInt',
+  'isBoolean',
+  'isArray',
+  'maxLength',
+  'minLength',
+];
 
 function pathOf(prefix: string, property: string): string {
   if (/^\d+$/.test(property)) return `${prefix}[${property}]`;
@@ -172,7 +150,7 @@ function flatten(
     if (keys.length > 0) {
       const key = PRIORITY.find((item) => keys.includes(item)) ?? keys[0]!;
       const label = FIELD_LABELS[error.property] ?? 'Trường này';
-      const rule = OVERRIDES[`${error.property}.${key}`] ?? RULES[key];
+      const rule = RULES[key];
       if (key === UUID_LIST_CONSTRAINT) {
         // One error per invalid index ("userIds[1]"), or the whole field when it is not a list.
         const indexes = (constraints[key] ?? '')
@@ -203,7 +181,7 @@ function flatten(
   }
 }
 
-/** ValidationPipe exceptionFactory: precise field paths like `senses[1].examples[0].exampleEn`. */
+/** ValidationPipe exceptionFactory: precise field paths like `userIds[1]`. */
 export function validationExceptionFactory(
   errors: ValidationError[],
 ): AppException {

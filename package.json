@@ -1,7 +1,7 @@
 {
-  "name": "nestjs-backend-boilerplate",
+  "name": "admin-be",
   "version": "0.0.1",
-  "description": "",
+  "description": "Admin Console API for accounts, role-based authorization, and user activity.",
   "author": "",
   "private": true,
   "license": "UNLICENSED",
@@ -32,9 +32,7 @@
     "db:migrate:show": "node node_modules/typeorm/cli.js migration:show -d dist/database/data-source.js",
     "db:migrate:generate": "node node_modules/typeorm/cli.js migration:generate -d dist/database/data-source.js",
     "db:seed": "node dist/database/seeds/seed.js all",
-    "db:seed:admin": "node dist/database/seeds/seed.js admin",
-    "db:seed:categories": "node dist/database/seeds/seed.js categories",
-    "db:seed:dev": "node dist/database/seeds/seed.js dev"
+    "db:seed:admin": "node dist/database/seeds/seed.js admin"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
@@ -51,7 +49,6 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.9",
-    "exceljs": "^4.4.0",
     "express": "^5.3.0",
     "helmet": "^8.3.0",
     "pg": "^8.23.1",
@@ -69,7 +66,6 @@
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "^12.0.1",
     "@types/express": "^5.0.0",
-    "@types/multer": "^2.3.0",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.0.0",

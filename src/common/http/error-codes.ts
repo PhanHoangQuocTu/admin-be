@@ -35,7 +35,7 @@ export const ERROR_CATALOG = {
   ),
   PASSWORD_CHANGE_REQUIRED: define(
     403,
-    'Bạn cần thay đổi mật khẩu mặc định trước khi tiếp tục sử dụng hệ thống.',
+    'Vui lòng hoàn tất hồ sơ và đổi mật khẩu trước khi tiếp tục.',
   ),
   PASSWORD_INCORRECT: define(422, 'Mật khẩu hiện tại không chính xác.'),
   PASSWORD_TOO_WEAK: define(
@@ -84,108 +84,6 @@ export const ERROR_CATALOG = {
   USER_UPDATE_CONFLICT: define(
     409,
     'Không thể cập nhật người dùng do xung đột dữ liệu.',
-  ),
-  // Vocabulary
-  VOCABULARY_NOT_FOUND: define(404, 'Không tìm thấy từ vựng.'),
-  VOCABULARY_ALREADY_EXISTS: define(
-    409,
-    'Từ vựng này đã tồn tại trong hệ thống.',
-  ),
-  VOCABULARY_ARCHIVED: define(
-    409,
-    'Từ vựng đã được lưu trữ. Vui lòng khôi phục trước khi chỉnh sửa.',
-  ),
-  VOCABULARY_INVALID_STATUS: define(
-    422,
-    'Không thể chuyển từ vựng sang trạng thái này.',
-  ),
-  VOCABULARY_SENSE_DUPLICATE: define(
-    422,
-    'Nghĩa của từ bị trùng (cùng loại từ và nghĩa tiếng Việt).',
-  ),
-  VOCABULARY_EXAMPLE_DUPLICATE: define(
-    422,
-    'Câu ví dụ bị trùng trong cùng một nghĩa.',
-  ),
-  VOCABULARY_SENSE_REQUIRED: define(
-    422,
-    'Mỗi từ vựng phải có ít nhất một nghĩa.',
-  ),
-  VOCABULARY_EXAMPLE_REQUIRED: define(
-    422,
-    'Mỗi nghĩa của từ vựng phải có ít nhất một câu ví dụ.',
-  ),
-  VOCABULARY_CATEGORY_NOT_FOUND: define(
-    422,
-    'Chủ đề được chọn chưa tồn tại trong hệ thống.',
-  ),
-  VOCABULARY_CATEGORY_INACTIVE: define(
-    422,
-    'Chủ đề được chọn đang không hoạt động nên không thể gán mới.',
-  ),
-  RESOURCE_VERSION_CONFLICT: define(
-    409,
-    'Dữ liệu đã được cập nhật bởi một thao tác khác. Vui lòng tải lại trước khi lưu.',
-  ),
-  // Categories
-  CATEGORY_NOT_FOUND: define(404, 'Không tìm thấy chủ đề.'),
-  CATEGORY_ALREADY_EXISTS: define(409, 'Chủ đề này đã tồn tại trong hệ thống.'),
-  CATEGORY_SLUG_ALREADY_EXISTS: define(
-    409,
-    'Slug của chủ đề đã tồn tại trong hệ thống.',
-  ),
-  CATEGORY_IN_USE: define(409, 'Chủ đề đang được sử dụng.'),
-  CATEGORY_ARCHIVED: define(
-    409,
-    'Chủ đề đã được lưu trữ. Vui lòng khôi phục trước khi chỉnh sửa.',
-  ),
-  CATEGORY_INVALID_STATUS: define(
-    422,
-    'Không thể chuyển chủ đề sang trạng thái này.',
-  ),
-  // Imports
-  IMPORT_FILE_REQUIRED: define(400, 'Vui lòng chọn một tệp CSV hoặc XLSX.'),
-  IMPORT_INVALID_FILE_TYPE: define(
-    415,
-    'Định dạng tệp không được hỗ trợ. Chỉ chấp nhận .csv hoặc .xlsx.',
-  ),
-  IMPORT_FILE_TOO_LARGE: define(413, 'Tệp vượt quá dung lượng cho phép.'),
-  IMPORT_FILE_CORRUPTED: define(
-    422,
-    'Tệp bị lỗi hoặc không thể đọc an toàn. Vui lòng kiểm tra lại tệp.',
-  ),
-  IMPORT_EMPTY_FILE: define(422, 'Tệp không có dữ liệu để nhập.'),
-  IMPORT_ROW_LIMIT_EXCEEDED: define(
-    422,
-    'Tệp vượt quá số dòng dữ liệu tối đa cho phép.',
-  ),
-  IMPORT_REQUIRED_COLUMN_MISSING: define(
-    422,
-    'Tệp thiếu cột bắt buộc. Vui lòng kiểm tra tiêu đề cột.',
-  ),
-  IMPORT_INVALID_MAPPING: define(422, 'Ánh xạ cột không hợp lệ.'),
-  IMPORT_INVALID_ROW: define(422, 'Dòng dữ liệu không hợp lệ.'),
-  IMPORT_DUPLICATE_ROW: define(422, 'Dòng dữ liệu bị trùng.'),
-  IMPORT_CONFLICT: define(
-    409,
-    'Dữ liệu nhập không khớp với nghĩa từ vựng đã tồn tại. Vui lòng kiểm tra phiên âm hoặc trình độ CEFR.',
-  ),
-  IMPORT_BATCH_NOT_FOUND: define(404, 'Không tìm thấy lô nhập dữ liệu.'),
-  IMPORT_BATCH_EXPIRED: define(
-    409,
-    'Lô nhập dữ liệu đã hết hạn. Vui lòng tải tệp lên lại.',
-  ),
-  IMPORT_BATCH_ALREADY_CONFIRMED: define(
-    409,
-    'Lô nhập dữ liệu đã được xác nhận trước đó.',
-  ),
-  IMPORT_NOT_VALIDATED: define(
-    409,
-    'Lô nhập dữ liệu chưa được kiểm tra hợp lệ ở trạng thái hiện tại.',
-  ),
-  IMPORT_CONFIRMATION_FAILED: define(
-    500,
-    'Không thể hoàn tất nhập dữ liệu. Dữ liệu chưa được thay đổi.',
   ),
   // General
   VALIDATION_FAILED: define(

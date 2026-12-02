@@ -10,7 +10,7 @@ export class AppController {
   @Get()
   @Public()
   @RawResponse()
-  getHello(): string {
-    return this.appService.getHello();
+  getServiceName(): string {
+    return this.appService.getServiceName();
   }
 }

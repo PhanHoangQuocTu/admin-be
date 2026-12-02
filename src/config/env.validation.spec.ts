@@ -50,7 +50,6 @@ describe('environment validation', () => {
     { AUTH_COOKIE_SAME_SITE: 'maybe' },
     { AUTH_COOKIE_SAME_SITE: 'none', AUTH_COOKIE_SECURE: 'false' },
     { APP_CORS_CREDENTIALS: 'true', APP_CORS_ORIGINS: '' },
-    { IMPORT_MAX_ROWS: '0' },
     { BOOTSTRAP_ADMIN_EMAIL: 'not-an-email' },
     { THROTTLE_LIMIT: '-1' },
     { HTTP_BODY_LIMIT: 'anything' },

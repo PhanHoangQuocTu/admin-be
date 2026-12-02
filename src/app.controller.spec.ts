@@ -15,8 +15,8 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+    it('returns the Admin Console API name', () => {
+      expect(appController.getServiceName()).toBe('Admin Console API');
     });
   });
 });

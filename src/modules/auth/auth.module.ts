@@ -9,6 +9,7 @@ import {
   AuthenticationGuard,
   PermissionsGuard,
 } from '../authorization/auth.guards.js';
+import { RolesController } from '../authorization/roles.controller.js';
 import { AuthCookieService } from './auth-cookie.service.js';
 import { AuthMaintenanceService } from './auth-maintenance.service.js';
 import { AuthController } from './auth.controller.js';
@@ -24,7 +25,7 @@ import { TokenService } from './token.service.js';
     TypeOrmModule.forFeature([User, LoginAttempt]),
     JwtModule.register({}),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, RolesController],
   providers: [
     AuthService,
     AuthCookieService,

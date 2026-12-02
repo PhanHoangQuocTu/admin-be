@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { AppException } from '../../common/http/app-exception.js';
 import type { RequestMeta } from '../../common/http/request-meta.js';
+import { requiredField } from '../../common/http/validation.js';
 import { normalizeEmail } from '../../common/text/normalize.js';
 import { AuthSession } from '../../database/entities/auth-session.entity.js';
 import { RecordStatus } from '../../database/entities/enums.js';
@@ -16,6 +17,7 @@ import type {
   LoginDto,
   LoginResponseDto,
   MeResponseDto,
+  UpdateOwnProfileDto,
 } from './dto/auth.dto.js';
 import { LoginThrottleService } from './login-throttle.service.js';
 import { checkPasswordStrength } from './password-policy.js';
@@ -111,23 +113,31 @@ export class AuthService {
           : 'ACCOUNT_INACTIVE',
       );
     }
-    const issued = await this.dataSource.transaction(async (manager) => {
-      const session = await this.sessions.create(manager, user.id, meta);
-      await manager.update(User, { id: user.id }, { lastLoginAt: new Date() });
-      await this.audit.record(
-        {
-          actorId: user.id,
-          action: AuditAction.LOGIN_SUCCESS,
-          targetType: 'USER',
-          targetId: user.id,
-          meta,
-        },
-        manager,
-      );
-      return session;
-    });
+    const { issued, account } = await this.dataSource.transaction(
+      async (manager) => {
+        const account = await manager.findOne(User, {
+          where: { id: user.id },
+          lock: { mode: 'for_no_key_update' },
+        });
+        if (
+          !account ||
+          account.authVersion !== user.authVersion ||
+          account.normalizedEmail !== email
+        )
+          throw new AppException('AUTH_INVALID_CREDENTIALS');
+
+        const session = await this.sessions.create(manager, user.id, meta);
+        // Sign-in activity is separate from account edits (TypeORM auto-updates updatedAt).
+        await manager.query(
+          'UPDATE users SET last_login_at = now() WHERE id = $1',
+          [user.id],
+        );
+        await this.audit.recordSuccessfulLogin(account, meta, manager);
+        return { issued: session, account };
+      },
+    );
     await this.throttle.recordSuccess(email, ip);
-    const access = await this.tokens.issueAccessToken(user, issued.familyId);
+    const access = await this.tokens.issueAccessToken(account, issued.familyId);
     return {
       refreshToken: issued.refreshToken,
       refreshExpiresAt: issued.expiresAt,
@@ -135,9 +145,9 @@ export class AuthService {
         accessToken: access.accessToken,
         tokenType: 'Bearer',
         expiresIn: access.expiresIn,
-        requiresPasswordChange: user.mustChangePassword,
-        user: toAuthUser(user),
-        permissions: permissionsFor(user.role),
+        requiresPasswordChange: account.mustChangePassword,
+        user: toAuthUser(account),
+        permissions: permissionsFor(account.role),
       },
     };
   }
@@ -156,6 +166,16 @@ export class AuthService {
     // Failures are returned (not thrown) so replay revocation commits before the 401.
     const outcome = await this.dataSource.transaction(
       async (manager): Promise<RefreshOutcome> => {
+        const owner = await manager.findOne(AuthSession, {
+          where: { tokenHash: hash },
+          select: { userId: true },
+        });
+        if (!owner) return { ok: false, error: 'AUTH_INVALID_TOKEN' };
+        // Lock account before sessions, in the same order as password and role changes.
+        const user = await manager.findOne(User, {
+          where: { id: owner.userId },
+          lock: { mode: 'for_no_key_update' },
+        });
         const session = await manager
           .getRepository(AuthSession)
           .createQueryBuilder('session')
@@ -182,9 +202,6 @@ export class AuthService {
         }
         if (session.expiresAt.getTime() <= Date.now())
           return { ok: false, error: 'AUTH_TOKEN_EXPIRED' };
-        const user = await manager.getRepository(User).findOneBy({
-          id: session.userId,
-        });
         if (
           !user ||
           user.status !== RecordStatus.ACTIVE ||
@@ -238,6 +255,10 @@ export class AuthService {
       .findOneBy({ tokenHash: hashRefreshToken(rawToken) });
     if (!session) return;
     await this.dataSource.transaction(async (manager) => {
+      await manager.query(
+        'SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE',
+        [session.userId],
+      );
       await this.sessions.revokeFamily(manager, session.familyId);
       await this.audit.record(
         {
@@ -254,7 +275,10 @@ export class AuthService {
 
   async logoutAll(principal: Principal, meta: RequestMeta): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      await manager.increment(User, { id: principal.id }, 'authVersion', 1);
+      await manager.query(
+        'UPDATE users SET auth_version = auth_version + 1 WHERE id = $1',
+        [principal.id],
+      );
       await this.sessions.revokeAllForUser(manager, principal.id);
       await this.audit.record(
         {
@@ -284,6 +308,48 @@ export class AuthService {
     };
   }
 
+  async updateOwnProfile(
+    principal: Principal,
+    { fullName }: UpdateOwnProfileDto,
+    meta: RequestMeta,
+  ): Promise<AuthUserDto> {
+    return this.dataSource.transaction(async (manager) => {
+      const user = await manager.findOne(User, {
+        where: { id: principal.id },
+        lock: { mode: 'for_no_key_update' },
+      });
+      if (
+        !user ||
+        user.role !== principal.role ||
+        user.status !== RecordStatus.ACTIVE
+      ) {
+        throw new AppException('AUTH_UNAUTHORIZED');
+      }
+      if (user.mustChangePassword)
+        throw new AppException('PASSWORD_CHANGE_REQUIRED');
+      if (user.fullName === fullName) return toAuthUser(user);
+      await manager.update(
+        User,
+        { id: user.id },
+        { fullName, updatedBy: user.id },
+      );
+      await this.audit.record(
+        {
+          actorId: user.id,
+          action: AuditAction.USER_UPDATED,
+          targetType: 'USER',
+          targetId: user.id,
+          before: { fullName: user.fullName },
+          after: { fullName },
+          meta,
+        },
+        manager,
+      );
+      user.fullName = fullName;
+      return toAuthUser(user);
+    });
+  }
+
   async changePassword(
     principal: Principal,
     input: ChangePasswordDto,
@@ -303,7 +369,17 @@ export class AuthService {
       .createQueryBuilder('user')
       .addSelect('user.passwordHash')
       .where('user.id = :id', { id: principal.id })
-      .getOneOrFail();
+      .getOne();
+    if (
+      !user ||
+      user.role !== principal.role ||
+      user.status !== RecordStatus.ACTIVE
+    )
+      throw new AppException('AUTH_UNAUTHORIZED');
+    if (user.mustChangePassword && input.fullName === undefined)
+      throw new AppException('VALIDATION_FAILED', {
+        errors: [requiredField('fullName')],
+      });
     // Guessing the current password with a stolen access token is throttled like a login.
     const reservation = await this.throttle.reserve(
       `pwd:${user.id}`,
@@ -335,7 +411,7 @@ export class AuthService {
       });
     const problem = checkPasswordStrength(input.newPassword, {
       email: user.email,
-      fullName: user.fullName,
+      fullName: input.fullName ?? user.fullName,
     });
     if (problem)
       throw new AppException('PASSWORD_TOO_WEAK', {
@@ -350,17 +426,30 @@ export class AuthService {
       });
     const newHash = await this.passwords.hash(input.newPassword);
     await this.dataSource.transaction(async (manager) => {
-      // Locks the row so two concurrent changes cannot both pass the verification above.
-      // NO KEY UPDATE: does not conflict with the FK KEY SHARE taken by token refresh.
-      await manager.query(
-        'SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE',
-        [user.id],
-      );
+      const account = await manager.findOne(User, {
+        where: { id: user.id },
+        lock: { mode: 'for_no_key_update' },
+      });
+      if (
+        !account ||
+        account.status !== RecordStatus.ACTIVE ||
+        account.role !== principal.role ||
+        account.authVersion !== user.authVersion ||
+        !(await this.sessions.isFamilyActive(
+          manager,
+          principal.sessionId,
+          account.id,
+        ))
+      )
+        throw new AppException('AUTH_SESSION_REVOKED');
+
+      const fullName = input.fullName ?? account.fullName;
       await manager
         .createQueryBuilder()
         .update(User)
         .set({
           passwordHash: newHash,
+          fullName,
           mustChangePassword: false,
           authVersion: () => 'auth_version + 1',
           updatedBy: user.id,
@@ -368,6 +457,19 @@ export class AuthService {
         .where('id = :id', { id: user.id })
         .execute();
       await this.sessions.revokeAllForUser(manager, user.id);
+      if (fullName !== account.fullName)
+        await this.audit.record(
+          {
+            actorId: user.id,
+            action: AuditAction.USER_UPDATED,
+            targetType: 'USER',
+            targetId: user.id,
+            before: { fullName: account.fullName },
+            after: { fullName },
+            meta,
+          },
+          manager,
+        );
       await this.audit.record(
         {
           actorId: user.id,

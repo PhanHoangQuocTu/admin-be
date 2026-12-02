@@ -14,7 +14,6 @@ describe('security verification (real PostgreSQL, production modules)', () => {
 
     beforeAll(async () => {
       t = await TestApp.create({
-        categories: true,
         env: { LOG_LEVEL: 'debug' },
       });
     });
@@ -52,27 +51,6 @@ describe('security verification (real PostgreSQL, production modules)', () => {
           email: `learn-${randomUUID().slice(0, 6)}@example.test`,
         },
       });
-      const entry = await t.post('/admin/vocabulary', {
-        token: root.token,
-        body: {
-          word: `expo-${randomUUID().slice(0, 6)}`,
-          senses: [
-            {
-              partOfSpeech: 'NOUN',
-              ipaUS: '/x/',
-              meaningVi: 'a',
-              examples: [{ exampleEn: 'A.', exampleVi: 'B.' }],
-            },
-          ],
-        },
-      });
-      const csv = Buffer.from(
-        'word,ipa_us,part_of_speech,meaning_vi,example_en,example_vi\nexpo2,/x/,noun,a,A.,B.\n',
-      );
-      const upload = await t.post('/admin/vocabulary-imports/uploads', {
-        token: root.token,
-        attach: { field: 'file', buffer: csv, filename: 'e.csv' },
-      });
       const responses = [
         await t.login({ email: root.email, password: root.password }),
         { response: await t.get('/admin/auth/me', { token: root.token }) },
@@ -81,30 +59,6 @@ describe('security verification (real PostgreSQL, production modules)', () => {
         { response: await t.get('/admin/users', { token: root.token }) },
         {
           response: await t.get(`/admin/users/${created.body.data.id}`, {
-            token: root.token,
-          }),
-        },
-        { response: await t.get('/admin/vocabulary', { token: root.token }) },
-        { response: entry },
-        {
-          response: await t.get(`/admin/vocabulary/${entry.body.data.id}`, {
-            token: root.token,
-          }),
-        },
-        {
-          response: await t.get('/admin/vocabulary/categories', {
-            token: root.token,
-          }),
-        },
-        { response: upload },
-        {
-          response: await t.get(
-            `/admin/vocabulary-imports/${upload.body.data.importBatchId}`,
-            { token: root.token },
-          ),
-        },
-        {
-          response: await t.get('/admin/vocabulary-imports', {
             token: root.token,
           }),
         },
@@ -185,14 +139,7 @@ describe('security verification (real PostgreSQL, production modules)', () => {
       expect(text).not.toContain('admin123');
       expect(text).not.toMatch(/tuphan694/);
       expect(text).not.toMatch(/JWT_ACCESS_SECRET|phase1-test/);
-      expect(
-        Object.keys(docs.body.paths).some((path) =>
-          path.includes('/admin/vocabulary-imports/uploads'),
-        ),
-      ).toBe(true);
-      const upload =
-        docs.body.paths['/api/v1/admin/vocabulary-imports/uploads'].post;
-      expect(upload.requestBody.content['multipart/form-data']).toBeDefined();
+      expect(docs.body.paths['/api/v1/admin/roles']?.get).toBeDefined();
     });
   });
 
@@ -327,17 +274,6 @@ describe('security verification (real PostgreSQL, production modules)', () => {
         },
       });
       expect(preflight.headers['access-control-allow-origin']).not.toBe('*');
-    });
-
-    it('exposes Content-Disposition for file downloads to the trusted origin', async () => {
-      const admin = await t.actor({ role: Role.ADMIN });
-      const response = await t.get('/admin/vocabulary/templates/csv', {
-        token: admin.token,
-        headers: { Origin: 'https://admin.allowed.test' },
-      });
-      expect(response.headers['access-control-expose-headers']).toContain(
-        'Content-Disposition',
-      );
     });
   });
 });

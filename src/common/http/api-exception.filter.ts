@@ -2,7 +2,6 @@ import {
   Catch,
   HttpException,
   Injectable,
-  PayloadTooLargeException,
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
@@ -15,11 +14,6 @@ import type { HttpRequest } from './http-context.js';
 /** Unique-index names (see migrations) mapped to their business conflict code. */
 const UNIQUE_CONSTRAINT_ERRORS: Record<string, ErrorCode> = {
   users_normalized_email_unique: 'USER_EMAIL_ALREADY_EXISTS',
-  vocabulary_entries_normalized_word_unique: 'VOCABULARY_ALREADY_EXISTS',
-  vocabulary_senses_identity_unique: 'VOCABULARY_SENSE_DUPLICATE',
-  vocabulary_examples_identity_unique: 'VOCABULARY_EXAMPLE_DUPLICATE',
-  vocabulary_categories_slug_unique: 'CATEGORY_SLUG_ALREADY_EXISTS',
-  vocabulary_categories_normalized_name_unique: 'CATEGORY_ALREADY_EXISTS',
 };
 
 const STATUS_CODES: Record<number, ErrorCode> = {
@@ -58,12 +52,6 @@ function resolve(exception: unknown): Resolved {
       // Honors per-call overrides such as a more specific Vietnamese message.
       message: (exception.getResponse() as { message: string }).message,
     };
-  // multer maps LIMIT_FILE_SIZE to this exact exception; only imports upload files.
-  if (
-    exception instanceof PayloadTooLargeException &&
-    exception.message === 'File too large'
-  )
-    return { code: 'IMPORT_FILE_TOO_LARGE', errors: [], headers: {} };
   if (exception instanceof HttpException)
     return {
       code: STATUS_CODES[exception.getStatus()] ?? 'INTERNAL_SERVER_ERROR',

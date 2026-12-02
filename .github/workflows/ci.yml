@@ -19,13 +19,13 @@ jobs:
       postgres:
         image: postgres:18-bookworm
         env:
-          POSTGRES_USER: boilerplate_test
+          POSTGRES_USER: admin_console_test
           POSTGRES_PASSWORD: ci-disposable-database-password
-          POSTGRES_DB: nestjs_boilerplate_test
+          POSTGRES_DB: admin_console_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U boilerplate_test -d nestjs_boilerplate_test"
+          --health-cmd "pg_isready -U admin_console_test -d admin_console_test"
           --health-interval 5s --health-timeout 3s --health-retries 15
       # Redis is disabled for Phase 1 (ADR-006); CI runs without it.
       # redis:
@@ -42,14 +42,14 @@ jobs:
       RUN_INFRA_TESTS: 'true'
       DB_HOST: 127.0.0.1
       DB_PORT: '5432'
-      DB_USERNAME: boilerplate_test
+      DB_USERNAME: admin_console_test
       DB_PASSWORD: ci-disposable-database-password
-      DB_DATABASE: nestjs_boilerplate_test
+      DB_DATABASE: admin_console_test
       DB_SSL: 'false'
       # REDIS_HOST: 127.0.0.1
       # REDIS_PORT: '6379'
       # REDIS_DB: '15'
-      # REDIS_KEY_PREFIX: ci-boilerplate
+      # REDIS_KEY_PREFIX: ci-admin-be
       JWT_ACCESS_SECRET: ci-only-access-key-unique-0123456789abcdef
       SWAGGER_ENABLED: 'true'
     steps:
@@ -74,7 +74,7 @@ jobs:
       - run: pnpm run test:e2e
       - run: pnpm run test:e2e:infra
       - name: Production Docker image build
-        run: docker build --tag nestjs-boilerplate:ci .
+        run: docker build --tag admin-be:ci .
       - name: Dependency advisory report
         continue-on-error: true
         run: pnpm audit --prod --audit-level high

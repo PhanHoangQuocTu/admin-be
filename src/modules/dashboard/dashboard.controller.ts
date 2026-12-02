@@ -6,7 +6,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 import {
   ApiEnvelope,
   SuccessResponse,
@@ -25,11 +25,32 @@ export class LimitQueryDto {
   limit?: number;
 }
 
+class UserTrackingQueryDto {
+  @ApiPropertyOptional({ enum: ['30', '60'], default: '30' })
+  @IsOptional()
+  @IsIn(['30', '60'])
+  windowMinutes?: '30' | '60';
+}
+
 @ApiTags('Admin Dashboard')
 @ApiBearerAuth()
 @Controller('admin/dashboard')
 export class DashboardController {
   constructor(private readonly dashboard: DashboardService) {}
+
+  @Get('user-tracking')
+  @RequirePermissions(Permission.USERS_READ)
+  @SuccessResponse(
+    'USER_TRACKING_FETCHED',
+    'Lấy số liệu theo dõi người dùng thành công.',
+  )
+  @ApiOperation({
+    summary: 'Successful user sign-ins and new user accounts by day',
+  })
+  @ApiEnvelope({ type: 'object' })
+  userTracking(@Query() query: UserTrackingQueryDto) {
+    return this.dashboard.userTracking(query.windowMinutes === '60' ? 60 : 30);
+  }
 
   @Get('overview')
   @RequirePermissions(Permission.DASHBOARD_READ)
@@ -39,39 +60,11 @@ export class DashboardController {
   )
   @ApiOperation({
     summary: 'Headline statistics',
-    description:
-      'Learner counts exclude administrators and archived users. totalVocabularySenses counts non-archived senses of non-archived entries.',
+    description: 'User counts exclude administrators and archived users.',
   })
   @ApiEnvelope({ type: 'object' })
   overview() {
     return this.dashboard.overview();
-  }
-
-  @Get('cefr-distribution')
-  @RequirePermissions(Permission.DASHBOARD_READ)
-  @SuccessResponse('DASHBOARD_CEFR_FETCHED', 'Lấy phân bố CEFR thành công.')
-  @ApiOperation({
-    summary: 'Sense count per CEFR level (zero-filled, plus UNASSIGNED)',
-  })
-  @ApiEnvelope({ type: 'object' })
-  cefrDistribution() {
-    return this.dashboard.cefrDistribution();
-  }
-
-  @Get('category-distribution')
-  @RequirePermissions(Permission.DASHBOARD_READ)
-  @SuccessResponse(
-    'DASHBOARD_CATEGORY_FETCHED',
-    'Lấy phân bố chủ đề thành công.',
-  )
-  @ApiOperation({
-    summary: 'Usage per category, most used first',
-    description:
-      'senseCount counts senses; entryCount counts distinct entries (an entry with two senses in one category counts once).',
-  })
-  @ApiEnvelope({ type: 'array', items: { type: 'object' } })
-  categoryDistribution(@Query() query: LimitQueryDto) {
-    return this.dashboard.categoryDistribution(query.limit ?? 10);
   }
 
   @Get('recent-users')
@@ -80,21 +73,9 @@ export class DashboardController {
     'DASHBOARD_RECENT_USERS_FETCHED',
     'Lấy người dùng mới thành công.',
   )
-  @ApiOperation({ summary: 'Most recently created learners' })
+  @ApiOperation({ summary: 'Most recently created users' })
   @ApiEnvelope({ type: 'array', items: { type: 'object' } })
   recentUsers(@Query() query: LimitQueryDto) {
     return this.dashboard.recentUsers(query.limit ?? 5);
-  }
-
-  @Get('recent-vocabulary')
-  @RequirePermissions(Permission.DASHBOARD_READ)
-  @SuccessResponse(
-    'DASHBOARD_RECENT_VOCABULARY_FETCHED',
-    'Lấy từ vựng mới cập nhật thành công.',
-  )
-  @ApiOperation({ summary: 'Most recently created or updated entries' })
-  @ApiEnvelope({ type: 'array', items: { type: 'object' } })
-  recentVocabulary(@Query() query: LimitQueryDto) {
-    return this.dashboard.recentVocabulary(query.limit ?? 5);
   }
 }

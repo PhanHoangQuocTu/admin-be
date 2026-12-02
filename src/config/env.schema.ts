@@ -46,7 +46,7 @@ export const envSchema = z
     NODE_ENV: z
       .enum(['development', 'test', 'production'])
       .default('development'),
-    APP_NAME: z.string().min(1).max(100).default('nestjs-backend-boilerplate'),
+    APP_NAME: z.string().min(1).max(100).default('admin-be'),
     APP_PORT: port.default(3000),
     APP_HOST: z.string().min(1).default('0.0.0.0'),
     APP_API_PREFIX: z
@@ -71,8 +71,8 @@ export const envSchema = z
     JWT_ACCESS_TTL_SECONDS: positive.max(3600).default(900),
     // Refresh tokens are opaque random values stored hashed in PostgreSQL; this is their TTL.
     JWT_REFRESH_TTL_SECONDS: positive.max(2592000).default(604800),
-    JWT_ISSUER: z.string().min(1).default('nestjs-boilerplate'),
-    JWT_AUDIENCE: z.string().min(1).default('nestjs-boilerplate-api'),
+    JWT_ISSUER: z.string().min(1).default('admin-be'),
+    JWT_AUDIENCE: z.string().min(1).default('admin-console-api'),
     // Refresh cookie. AUTH_COOKIE_SECURE defaults to true only in production.
     AUTH_COOKIE_SECURE: boolean.optional(),
     AUTH_COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).default('strict'),
@@ -87,19 +87,13 @@ export const envSchema = z
       .string()
       .email()
       .max(254)
-      .default('tuphan694@gmail.com'),
+      .default('admin@example.com'),
     BOOTSTRAP_ADMIN_FULL_NAME: z
       .string()
       .min(2)
       .max(150)
       .default('System Administrator'),
     BOOTSTRAP_ADMIN_PASSWORD: z.string().max(128).optional(),
-    // Vocabulary import limits (synchronous, PostgreSQL-staged).
-    IMPORT_MAX_FILE_SIZE_BYTES: positive.max(20971520).default(5242880),
-    IMPORT_MAX_ROWS: positive.max(20000).default(2000),
-    IMPORT_STAGING_TTL_SECONDS: positive.max(604800).default(86400),
-    // Unfinished (uploaded/mapped/validated/importing) batches one administrator may hold.
-    IMPORT_MAX_ACTIVE_BATCHES: positive.max(100).default(5),
     // Redis integration is disabled for Phase 1 (see docs/engineering/DECISIONS.md ADR-006).
     // Re-enable only when a later phase needs distributed caching, messaging or queues.
     // REDIS_HOST: z.string().min(1).default('localhost'),
@@ -109,7 +103,7 @@ export const envSchema = z
     // REDIS_KEY_PREFIX: z
     //   .string()
     //   .regex(/^[a-zA-Z0-9_-]+$/)
-    //   .default('nestjs-boilerplate'),
+    //   .default('admin-be'),
     // REDIS_DEFAULT_TTL_SECONDS: positive.max(86400).default(60),
     SWAGGER_ENABLED: boolean.default(false),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),

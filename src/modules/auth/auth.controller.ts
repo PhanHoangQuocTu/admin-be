@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  Patch,
   Post,
   Req,
   Res,
@@ -31,14 +32,16 @@ import type { Principal } from '../authorization/auth.decorators.js';
 import { AuthCookieService } from './auth-cookie.service.js';
 import { AuthService } from './auth.service.js';
 import {
+  AuthUserDto,
   ChangePasswordDto,
   LoginDto,
   LoginResponseDto,
   MeResponseDto,
+  UpdateOwnProfileDto,
 } from './dto/auth.dto.js';
 
 @ApiTags('Admin Authentication')
-@ApiExtraModels(LoginResponseDto, MeResponseDto)
+@ApiExtraModels(AuthUserDto, LoginResponseDto, MeResponseDto)
 @Throttle({ default: { limit: 30, ttl: 60000 } })
 @Controller('admin/auth')
 export class AuthController {
@@ -54,7 +57,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Admin login',
     description:
-      'Returns an access token and sets the HttpOnly `refresh_token` cookie. When `requiresPasswordChange` is true the token only works for /me, /change-password and /logout.',
+      'Creates an admin session. When `requiresPasswordChange` is true, complete profile and password setup before accessing admin resources.',
   })
   @ApiEnvelope({ allOf: [{ $ref: getSchemaPath(LoginResponseDto) }] })
   async login(
@@ -142,6 +145,22 @@ export class AuthController {
 
   @ApiBearerAuth()
   @RequirePermissions()
+  @Patch('me')
+  @SuccessResponse('USER_UPDATED', 'Cập nhật hồ sơ thành công.')
+  @ApiOperation({
+    summary: 'Update the authenticated administrator’s display name',
+  })
+  @ApiEnvelope({ allOf: [{ $ref: getSchemaPath(AuthUserDto) }] })
+  updateOwnProfile(
+    @CurrentUser() user: Principal,
+    @Body() input: UpdateOwnProfileDto,
+    @Meta() meta: RequestMeta,
+  ) {
+    return this.auth.updateOwnProfile(user, input, meta);
+  }
+
+  @ApiBearerAuth()
+  @RequirePermissions()
   @AllowPendingPasswordChange()
   @Post('change-password')
   @HttpCode(200)
@@ -150,9 +169,9 @@ export class AuthController {
     'Đổi mật khẩu thành công. Vui lòng đăng nhập lại.',
   )
   @ApiOperation({
-    summary: 'Change own password',
+    summary: 'Change own password or complete first-time setup',
     description:
-      'Revokes every session (including this one); the client must log in again with the new password.',
+      'Pending accounts must submit fullName with their password change. Saves both together and revokes every session, including the current one. Sign in again with the new password.',
   })
   @ApiEnvelope({ type: 'object', nullable: true })
   async changePassword(
