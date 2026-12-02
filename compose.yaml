@@ -1,0 +1,75 @@
+name: nestjs-boilerplate
+
+services:
+  postgres:
+    image: postgres:18-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_DB: ${DB_DATABASE:?Set DB_DATABASE in .env}
+    ports:
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+
+  # Redis is disabled for Phase 1 (ADR-006). Uncomment this service and the REDIS_* wiring below
+  # only when a later phase needs distributed caching, messaging or queues.
+  # redis:
+  #   image: redis:8-bookworm
+  #   restart: unless-stopped
+  #   ports:
+  #     - '127.0.0.1:${REDIS_PORT:-6379}:6379'
+  #   volumes:
+  #     - redis_data:/data
+  #   environment:
+  #     REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+  #   command:
+  #     - /bin/sh
+  #     - -ec
+  #     - |
+  #       if [ -n "$$REDIS_PASSWORD" ]; then
+  #         exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
+  #       fi
+  #       exec redis-server --appendonly yes
+  #   healthcheck:
+  #     test:
+  #       [
+  #         'CMD-SHELL',
+  #         'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG',
+  #       ]
+  #     interval: 5s
+  #     timeout: 3s
+  #     retries: 15
+
+  app:
+    profiles: ['app']
+    build: .
+    init: true
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      # REDIS_HOST: redis
+      # REDIS_PORT: 6379
+      APP_HOST: 0.0.0.0
+    ports:
+      - '127.0.0.1:${APP_PORT:-3000}:${APP_PORT:-3000}'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # redis:
+      #   condition: service_healthy
+    stop_grace_period: 30s
+
+volumes:
+  postgres_data:
+  # redis_data:

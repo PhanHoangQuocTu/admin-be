@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+pnpm-lock.yaml
+.git
+.husky/_
+tasks/CODEX_NESTJS_BOILERPLATE_END_TO_END_MASTER_PROMPT.md
