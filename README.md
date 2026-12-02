@@ -26,6 +26,8 @@ Khi cổng PostgreSQL mặc định bị chiếm, đặt `DB_PORT=55432` trong `
 ## Tài khoản và hoạt động
 
 - `SUPER_ADMIN` quản lý người dùng và quản trị viên. `ADMIN` quản lý người dùng. `GET /api/v1/admin/roles` trả ma trận quyền do backend áp dụng.
+- `SUPER_ADMIN` có quyền `audit:read` để xem danh sách và chi tiết qua `GET /api/v1/admin/audit-logs` và `GET /api/v1/admin/audit-logs/:id`. Danh sách dùng `nextCursor`, mặc định 50 sự kiện mỗi lần. Bộ lọc thời gian dùng khoảng `[from, to)`. Bộ lọc `targetId` bao gồm cả thay đổi hàng loạt.
+- Chạy migration trước khi phát hành để tạo chỉ mục GIN cho danh sách ID trong thao tác hàng loạt. PostgreSQL dựng chỉ mục trong transaction theo quy ước của dự án. Với bảng audit lớn, chọn khung giờ ít ghi vì thao tác tạo chỉ mục có thể chặn ghi cho đến khi transaction hoàn tất.
 - `GET /api/v1/admin/users` hỗ trợ lọc theo loại tài khoản và sắp xếp theo lần cập nhật hoặc đăng nhập gần nhất. Các cột thời gian trả về UTC.
 - User Tracking thống kê đăng nhập theo cửa sổ 30 hoặc 60 phút và tài khoản mới theo ngày. Số đăng nhập người dùng sẽ xuất hiện khi ứng dụng người dùng tích hợp nguồn xác thực.
 - Database nâng cấp từ phiên bản cũ dùng migration mới để gỡ module từ vựng. Xem quy trình kiểm tra dữ liệu và rollback trong [Deployment](docs/operations/DEPLOYMENT.md).

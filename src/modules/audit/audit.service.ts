@@ -24,6 +24,8 @@ export type AuditActionKey = (typeof AuditAction)[keyof typeof AuditAction];
 
 export interface AuditEntry {
   actorId: string | null;
+  actorName?: string;
+  targetName?: string;
   action: AuditActionKey;
   targetType: string;
   targetId?: string | null;
@@ -54,13 +56,15 @@ export class AuditService {
   ) {}
 
   recordSuccessfulLogin(
-    actor: { id: string; role: Role },
+    actor: { id: string; role: Role; fullName?: string },
     meta: RequestMeta,
     manager: EntityManager,
   ): Promise<void> {
     return this.record(
       {
         actorId: actor.id,
+        actorName: actor.fullName,
+        targetName: actor.fullName,
         action: AuditAction.LOGIN_SUCCESS,
         targetType: 'USER',
         targetId: actor.id,
@@ -77,6 +81,12 @@ export class AuditService {
    */
   async record(entry: AuditEntry, manager?: EntityManager): Promise<void> {
     const repository = manager ? manager.getRepository(AuditLog) : this.logs;
+    const metadata = {
+      ...entry.metadata,
+      ...(entry.actorId && entry.actorName && { actorName: entry.actorName }),
+      ...(entry.targetId &&
+        entry.targetName && { targetName: entry.targetName }),
+    };
     await repository.insert({
       id: randomUUID(),
       actorId: entry.actorId,
@@ -86,7 +96,9 @@ export class AuditService {
       requestId: entry.meta.requestId,
       ipAddress: entry.meta.ipAddress,
       userAgent: entry.meta.userAgent,
-      metadata: (sanitizeAudit(entry.metadata) as object | undefined) ?? null,
+      metadata: Object.keys(metadata).length
+        ? (sanitizeAudit(metadata) as object)
+        : null,
       beforeValue: (sanitizeAudit(entry.before) as object | undefined) ?? null,
       afterValue: (sanitizeAudit(entry.after) as object | undefined) ?? null,
     });

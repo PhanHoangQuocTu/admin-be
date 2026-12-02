@@ -229,6 +229,8 @@ export class UsersService {
       await this.audit.record(
         {
           actorId: actor.id,
+          actorName: actor.fullName,
+          targetName: created.fullName,
           action: AuditAction.USER_CREATED,
           targetType: 'USER',
           targetId: id,
@@ -276,6 +278,8 @@ export class UsersService {
         await this.audit.record(
           {
             actorId: actor.id,
+            actorName: actor.fullName,
+            targetName: patch.fullName ?? target.fullName,
             action: AuditAction.USER_UPDATED,
             targetType: 'USER',
             targetId: id,
@@ -308,6 +312,8 @@ export class UsersService {
       await this.audit.record(
         {
           actorId: actor.id,
+          actorName: actor.fullName,
+          targetName: target!.fullName,
           action: AuditAction.USER_STATUS_CHANGED,
           targetType: 'USER',
           targetId: id,
@@ -378,6 +384,8 @@ export class UsersService {
       await this.audit.record(
         {
           actorId: actor.id,
+          actorName: actor.fullName,
+          targetName: target.fullName,
           action: AuditAction.USER_ROLE_CHANGED,
           targetType: 'USER',
           targetId: id,
@@ -415,6 +423,8 @@ export class UsersService {
       await this.audit.record(
         {
           actorId: actor.id,
+          actorName: actor.fullName,
+          targetName: target.fullName,
           action: AuditAction.USER_ARCHIVED,
           targetType: 'USER',
           targetId: id,
@@ -459,6 +469,8 @@ export class UsersService {
       await this.audit.record(
         {
           actorId: actor.id,
+          actorName: actor.fullName,
+          targetName: target.fullName,
           action: AuditAction.USER_RESTORED,
           targetType: 'USER',
           targetId: id,
@@ -507,8 +519,9 @@ export class UsersService {
       );
       if (input.status === RecordStatus.INACTIVE)
         this.assertSuperAdminRemains(superAdmins, changing);
-      if (changing.length > 0)
-        await this.applyStatus(manager, actor, changing, input.status);
+      if (!changing.length) return { affectedCount: 0, updatedIds: [] };
+      const previousStatus = changing[0]!.status;
+      await this.applyStatus(manager, actor, changing, input.status);
       const updatedIds = changing.map((target) => target.id).sort();
       await this.audit.record(
         {
@@ -516,7 +529,9 @@ export class UsersService {
           action: AuditAction.USER_STATUS_CHANGED,
           targetType: 'USER',
           targetId: null,
+          actorName: actor.fullName,
           meta,
+          before: { status: previousStatus },
           after: { status: input.status },
           metadata: { updatedIds, reason: input.reason ?? null, bulk: true },
         },

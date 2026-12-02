@@ -45,6 +45,7 @@ describe('database migrations (disposable schemas, real PostgreSQL)', () => {
       'VocabularyCatalog1793800000002',
       'VocabularyImports1793800000003',
       'RemoveVocabulary1793800000004',
+      'IndexAuditBulkTargets1793800000005',
     ]);
     expect((await tables(database.source)).sort()).toEqual(EXPECTED_TABLES);
   });
@@ -77,6 +78,7 @@ describe('database migrations (disposable schemas, real PostgreSQL)', () => {
       'auth_sessions_family_idx',
       'auth_login_attempts_account_ip_idx',
       'audit_logs_actor_idx',
+      'audit_logs_bulk_ids_idx',
     ])
       expect(byName.has(name), name).toBe(true);
     const foreignKeys: Array<{
@@ -177,6 +179,7 @@ describe('database migrations (disposable schemas, real PostgreSQL)', () => {
     database = await createIsolatedDatabase(env());
     const { source } = database;
     await source.runMigrations({ transaction: 'all' });
+    await source.undoLastMigration({ transaction: 'all' }); // Bulk audit index.
     await source.undoLastMigration({ transaction: 'all' });
     expect(
       (await tables(source)).filter((name) => name.startsWith('vocabulary_')),
@@ -197,27 +200,27 @@ describe('database migrations (disposable schemas, real PostgreSQL)', () => {
 
   it('reverts cleanly on a disposable schema and can be re-applied', async () => {
     database = await createIsolatedDatabase(env());
-    await database.source.runMigrations({ transaction: 'all' });
-    for (let index = 0; index < 6; index += 1)
+    const applied = await database.source.runMigrations({ transaction: 'all' });
+    for (let index = 0; index < applied.length; index += 1)
       await database.source.undoLastMigration({ transaction: 'all' });
     const remaining = await tables(database.source);
     // Only the migrations bookkeeping table remains after a full revert.
     expect(remaining.filter((name) => name !== 'migrations')).toEqual([]);
     expect(
       await database.source.runMigrations({ transaction: 'all' }),
-    ).toHaveLength(6);
+    ).toHaveLength(applied.length);
     expect((await tables(database.source)).sort()).toEqual(EXPECTED_TABLES);
   });
 
   it('reverting only the user migration restores the boilerplate columns and keeps rows', async () => {
     database = await createIsolatedDatabase(env());
-    await database.source.runMigrations({ transaction: 'all' });
+    const applied = await database.source.runMigrations({ transaction: 'all' });
     const id = randomUUID();
     await database.source.query(
       `INSERT INTO users (id, full_name, email, normalized_email, role, status, password_hash) VALUES ($1, 'Down Test', 'down@example.test', 'down@example.test', 'SUPER_ADMIN', 'INACTIVE', 'h')`,
       [id],
     );
-    for (let index = 0; index < 5; index += 1)
+    for (let index = 1; index < applied.length; index += 1)
       await database.source.undoLastMigration({ transaction: 'all' });
     const rows: Array<Record<string, unknown>> = await database.source.query(
       'SELECT display_name, role, is_active, password_hash FROM users WHERE id = $1',

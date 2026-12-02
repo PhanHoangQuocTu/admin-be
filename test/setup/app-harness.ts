@@ -88,7 +88,8 @@ export class TestApp {
         bodyParser: false,
       });
       configureApp(app);
-      await app.init();
+      // Reuse one loopback listener for the suite, including concurrent Supertest requests.
+      await app.listen(0, '127.0.0.1');
       return new TestApp(app, database, env);
     } catch (error) {
       await database.dispose();

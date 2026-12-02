@@ -9,6 +9,7 @@ import {
 /** Permission matrix from spec §8.3 (Yes/No per role). */
 const MATRIX: Array<[string, string[], boolean, boolean, boolean]> = [
   ['Dashboard Read', [Permission.DASHBOARD_READ], true, true, false],
+  ['Audit read', [Permission.AUDIT_READ], true, false, false],
   ['User Read', [Permission.USERS_READ], true, true, false],
   ['User Create', [Permission.USERS_CREATE], true, true, false],
   ['User Update', [Permission.USERS_UPDATE], true, true, false],

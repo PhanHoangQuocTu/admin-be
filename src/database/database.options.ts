@@ -10,6 +10,7 @@ import { AuditAndLoginAttempts1793800000001 } from './migrations/1793800000001-A
 import { VocabularyCatalog1793800000002 } from './migrations/1793800000002-VocabularyCatalog.js';
 import { VocabularyImports1793800000003 } from './migrations/1793800000003-VocabularyImports.js';
 import { RemoveVocabulary1793800000004 } from './migrations/1793800000004-RemoveVocabulary.js';
+import { IndexAuditBulkTargets1793800000005 } from './migrations/1793800000005-IndexAuditBulkTargets.js';
 export const ENTITIES = [User, AuthSession, LoginAttempt, AuditLog];
 
 export function databaseOptions(env: Env): DataSourceOptions {
@@ -38,6 +39,7 @@ export function databaseOptions(env: Env): DataSourceOptions {
       VocabularyCatalog1793800000002,
       VocabularyImports1793800000003,
       RemoveVocabulary1793800000004,
+      IndexAuditBulkTargets1793800000005,
     ],
   };
 }

@@ -49,13 +49,17 @@ export class SessionService {
     return { sessionId: id, familyId: family, refreshToken: token, expiresAt };
   }
 
-  async revokeFamily(manager: EntityManager, familyId: string): Promise<void> {
-    await manager
+  async revokeFamily(
+    manager: EntityManager,
+    familyId: string,
+  ): Promise<boolean> {
+    const result = await manager
       .createQueryBuilder()
       .update(AuthSession)
       .set({ revokedAt: () => 'now()' })
       .where('family_id = :familyId AND revoked_at IS NULL', { familyId })
       .execute();
+    return Boolean(result.affected);
   }
 
   async revokeAllForUser(

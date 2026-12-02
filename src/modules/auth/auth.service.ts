@@ -86,7 +86,8 @@ export class AuthService {
     // Unknown email, wrong password, null hash and non-admin roles are indistinguishable.
     if (!user || !passwordValid || !isAdminRole(user.role)) {
       await this.audit.record({
-        actorId: user && passwordValid ? user.id : null,
+        actorId: null,
+        targetName: user?.fullName,
         action: AuditAction.LOGIN_FAILURE,
         targetType: 'USER',
         targetId: user?.id ?? null,
@@ -100,7 +101,8 @@ export class AuthService {
       // The credential was right, so this was not a guess.
       await this.throttle.release(reservation);
       await this.audit.record({
-        actorId: user.id,
+        actorId: null,
+        targetName: user.fullName,
         action: AuditAction.LOGIN_FAILURE,
         targetType: 'USER',
         targetId: user.id,
@@ -188,7 +190,8 @@ export class AuthService {
             await this.sessions.revokeFamily(manager, session.familyId);
             await this.audit.record(
               {
-                actorId: session.userId,
+                actorId: null,
+                targetName: user?.fullName,
                 action: AuditAction.REFRESH_REUSE_DETECTED,
                 targetType: 'USER',
                 targetId: session.userId,
@@ -250,19 +253,36 @@ export class AuthService {
   /** Idempotent: unknown/expired/already-revoked tokens succeed silently. */
   async logout(rawToken: string | undefined, meta: RequestMeta): Promise<void> {
     if (!rawToken) return;
-    const session = await this.dataSource
-      .getRepository(AuthSession)
-      .findOneBy({ tokenHash: hashRefreshToken(rawToken) });
-    if (!session) return;
+    const tokenHash = hashRefreshToken(rawToken);
     await this.dataSource.transaction(async (manager) => {
-      await manager.query(
-        'SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE',
-        [session.userId],
+      // Refresh and logout serialize on the owner. Read the token state after acquiring that lock.
+      const owner = await manager
+        .createQueryBuilder(User, 'owner')
+        .innerJoin(
+          AuthSession,
+          'session',
+          'session.userId = owner.id AND session.tokenHash = :tokenHash',
+          { tokenHash },
+        )
+        .select(['owner.id', 'owner.fullName'])
+        .setLock('for_no_key_update', undefined, ['owner'])
+        .getOne();
+      if (!owner) return;
+      const session = await manager.findOneBy(AuthSession, { tokenHash });
+      if (!session) return;
+      const revoked = await this.sessions.revokeFamily(
+        manager,
+        session.familyId,
       );
-      await this.sessions.revokeFamily(manager, session.familyId);
+      if (!revoked) return;
       await this.audit.record(
         {
-          actorId: session.userId,
+          actorId:
+            !session.revokedAt && session.expiresAt.getTime() > Date.now()
+              ? session.userId
+              : null,
+          actorName: owner.fullName,
+          targetName: owner.fullName,
           action: AuditAction.LOGOUT,
           targetType: 'USER',
           targetId: session.userId,
@@ -283,6 +303,8 @@ export class AuthService {
       await this.audit.record(
         {
           actorId: principal.id,
+          actorName: principal.fullName,
+          targetName: principal.fullName,
           action: AuditAction.LOGOUT_ALL,
           targetType: 'USER',
           targetId: principal.id,
@@ -336,6 +358,8 @@ export class AuthService {
       await this.audit.record(
         {
           actorId: user.id,
+          actorName: user.fullName,
+          targetName: fullName,
           action: AuditAction.USER_UPDATED,
           targetType: 'USER',
           targetId: user.id,
@@ -461,6 +485,8 @@ export class AuthService {
         await this.audit.record(
           {
             actorId: user.id,
+            actorName: account.fullName,
+            targetName: fullName,
             action: AuditAction.USER_UPDATED,
             targetType: 'USER',
             targetId: user.id,
@@ -473,6 +499,8 @@ export class AuthService {
       await this.audit.record(
         {
           actorId: user.id,
+          actorName: fullName,
+          targetName: fullName,
           action: AuditAction.PASSWORD_CHANGED,
           targetType: 'USER',
           targetId: user.id,

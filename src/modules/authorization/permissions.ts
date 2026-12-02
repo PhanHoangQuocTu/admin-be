@@ -3,6 +3,7 @@ import { Role } from '../../database/entities/enums.js';
 /** Centralized permission catalog and role policy (spec §8.3). Single source of truth. */
 export const Permission = {
   DASHBOARD_READ: 'dashboard:read',
+  AUDIT_READ: 'audit:read',
   USERS_READ: 'users:read',
   USERS_CREATE: 'users:create',
   USERS_UPDATE: 'users:update',
@@ -18,6 +19,7 @@ export type PermissionKey = (typeof Permission)[keyof typeof Permission];
 const ALL_PERMISSIONS = Object.values(Permission);
 
 const SUPER_ADMIN_ONLY: readonly PermissionKey[] = [
+  Permission.AUDIT_READ,
   Permission.ADMINS_READ,
   Permission.ADMINS_CREATE,
   Permission.ADMINS_ASSIGN_ROLE,

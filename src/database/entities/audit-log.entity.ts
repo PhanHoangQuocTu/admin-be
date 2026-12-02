@@ -12,6 +12,7 @@ import {
 @Index('audit_logs_actor_idx', ['actorId', 'createdAt'])
 @Index('audit_logs_target_idx', ['targetType', 'targetId'])
 @Index('audit_logs_action_idx', ['action'])
+@Index('audit_logs_bulk_ids_idx', { synchronize: false })
 export class AuditLog {
   @PrimaryColumn('uuid') id!: string;
   @Column({ name: 'actor_id', type: 'uuid', nullable: true })
